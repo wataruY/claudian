@@ -247,6 +247,20 @@ describe('TagPicker', () => {
     await expect(result).resolves.toEqual({ status: 'cancelled' });
   });
 
+  it('gives the field its own row under the badges from the fourth tag', () => {
+    const { input } = open(form());
+    const box = input.parentElement!;
+    for (const tag of ['paseo', 'beads', 'idea']) { type(input, tag); press(input, 'Enter'); }
+    expect(box.classList.contains('is-stacked')).toBe(false);
+
+    type(input, 'daily');
+    press(input, 'Enter');
+    expect(box.classList.contains('is-stacked')).toBe(true);
+
+    press(input, 'Backspace');
+    expect(box.classList.contains('is-stacked')).toBe(false);
+  });
+
   it('completes from the suggestions alone when there is no host', () => {
     const { region, input } = open(form(), null);
     type(input, 'b');

@@ -261,10 +261,11 @@ button.claudian-a2ui-form-button:focus-visible {
   border-color: var(--interactive-accent);
 }
 
+/* Too narrow a field wraps to the next row rather than shrinking. */
 .claudian-a2ui-tags-box input.claudian-a2ui-tags-input {
-  flex: 1 1 6em;
+  flex: 1 1 10em;
   width: auto;
-  min-width: 6em;
+  min-width: 10em;
   height: auto;
   padding: 2px;
   border: 0;
@@ -272,6 +273,15 @@ button.claudian-a2ui-form-button:focus-visible {
   box-shadow: none;
   font-family: inherit;
   font-size: inherit;
+}
+
+/* Many tags: the badges keep their own rows and the field takes a full row below them. */
+.claudian-a2ui-tags-box.is-stacked input.claudian-a2ui-tags-input {
+  flex-basis: 100%;
+  margin-top: 2px;
+  padding-top: 5px;
+  border-top: 1px solid var(--background-modifier-border);
+  border-radius: 0;
 }
 
 .claudian-a2ui-tags-box input.claudian-a2ui-tags-input:focus {

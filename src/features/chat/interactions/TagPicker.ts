@@ -32,6 +32,9 @@ type Row =
  * the agent's suggestions with their reasons listed below. It holds no answer of its own; the form
  * writes each change to the data model and hands the value back through `setValue`.
  */
+/** From this many tags the input moves to its own row under the badges, so typing keeps a full-width field. */
+const STACK_AT = 4;
+
 export class TagPicker {
   readonly inputEl: HTMLInputElement;
   readonly #config: TagPickerConfig;
@@ -203,6 +206,7 @@ export class TagPicker {
 
   #renderBadges(): void {
     this.#boxEl.querySelectorAll('.claudian-a2ui-tag').forEach(el => el.remove());
+    this.#boxEl.toggleClass('is-stacked', this.#selected.length >= STACK_AT);
     for (const tag of this.#selected) {
       const known = this.#known.get(tagKey(tag));
       const badgeEl = this.#boxEl.createDiv({ cls: 'claudian-a2ui-tag', attr: known?.reason ? { title: known.reason } : {} });
