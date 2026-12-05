@@ -123,7 +123,7 @@ export class SideChatRuntime {
       getPromptParentEl: () => this.#presentation?.getPromptParentEl() ?? null,
       onBeforeShow: () => this.#stream.hideWaitingIndicators(),
     });
-    this.#prompts.subscribe(() => this.state.setActionRequired(this.#prompts.pendingCount > 0));
+    this.#prompts.subscribe(() => this.state.setActionRequired(this.#prompts.pendingCount > 0, this.#prompts.pendingCount));
     this.#prompts.bindAsyncQuestions({
       answer: (tool, answers, signal) => this.#answerQuestion(tool, answers, signal),
       onChange: tool => this.renderer?.updateQuestionTool(tool),

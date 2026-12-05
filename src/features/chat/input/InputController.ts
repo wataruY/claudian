@@ -165,7 +165,7 @@ export class InputController {
       },
       onContinuationFailed: () => this.execution.reportDeferredReview(),
     });
-    deps.inlinePrompts.subscribe(() => deps.state.setActionRequired(deps.inlinePrompts.pendingCount > 0));
+    deps.inlinePrompts.subscribe(() => deps.state.setActionRequired(deps.inlinePrompts.pendingCount > 0, deps.inlinePrompts.pendingCount));
     deps.inlinePrompts.bindAsyncQuestions({
       answer: (tool, answers, signal) => this.answerQuestion(tool, answers, this.deps.state.currentConversationId, signal),
       onChange: tool => this.deps.renderer?.updateQuestionTool(tool),

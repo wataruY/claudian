@@ -21,13 +21,18 @@ export class SessionAttention {
   }
 
   /** Called by the session interaction store; this is only its attention projection. */
-  setActionRequired(required: boolean): void {
+  setActionRequired(required: boolean, count = 1): void {
+    if (required && this.attentionValue?.kind === 'action-required') {
+      // Still waiting on the user; only how many requests changed, and the wait began when it first did.
+      this.setAttention({ kind: 'action-required', since: this.attentionValue.since, ...countField(count) });
+      return;
+    }
     if (required === this.requiresAction) return;
     if (required) {
       if (this.attentionValue?.kind === 'review' && this.pendingReview === null) {
         this.pendingReview = { outcome: this.attentionValue.outcome, since: this.attentionValue.since };
       }
-      this.setAttention({ kind: 'action-required', since: Date.now() });
+      this.setAttention({ kind: 'action-required', since: Date.now(), ...countField(count) });
     } else {
       const review = this.pendingReview;
       this.pendingReview = null;
@@ -82,7 +87,10 @@ export class SessionAttention {
         && current.since === attention.since
         && (current.kind !== 'review'
           || attention.kind !== 'review'
-          || current.outcome === attention.outcome))
+          || current.outcome === attention.outcome)
+        && (current.kind !== 'action-required'
+          || attention.kind !== 'action-required'
+          || current.count === attention.count))
     ) {
       return;
     }
@@ -90,4 +98,9 @@ export class SessionAttention {
     this.attentionValue = attention;
     for (const listener of this.listeners) listener();
   }
+}
+
+/** One request is the default and is left implicit. */
+function countField(count: number): { count?: number } {
+  return count > 1 ? { count } : {};
 }

@@ -54,6 +54,8 @@ export type TabAttention =
   | {
       kind: 'action-required';
       since: number;
+      /** How many requests await the user; absent means one. */
+      count?: number;
     }
   | null;
 

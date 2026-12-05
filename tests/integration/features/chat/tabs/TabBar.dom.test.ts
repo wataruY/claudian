@@ -105,6 +105,25 @@ describe('TabBar tab labels', () => {
     expect(menuTitles(openMenu(pinned))).toEqual(['Rename tab…', 'Show title', 'Move left']);
   });
 
+  it('shows how many requests await the user on an action-required badge once there are two or more', () => {
+    const since = testDate().getTime();
+    const { container, ui } = setup([
+      item({ title: 'Single', attention: { kind: 'action-required', since } }),
+      item({ id: 'tab-2', index: 2, title: 'Several', attention: { kind: 'action-required', since, count: 3 } }),
+      // The active tab is where the requests are answered; its badge keeps showing it is active.
+      item({ id: 'tab-3', index: 3, title: 'Here', isActive: true, attention: { kind: 'action-required', since, count: 2 } }),
+    ]);
+
+    const several = ui.getByRole('button', {
+      name: t('chat.tabNavigation.badge', { title: 'Several', status: t('chat.tabNavigation.needsInputCount', { count: 3 }) }),
+    });
+    expect(several.textContent).toBe('23');
+    expect(within(several).getByText('3').getAttribute('aria-hidden')).toBe('true');
+    expect(ui.getByRole('button', { name: t('chat.tabNavigation.badge', { title: 'Single', status: t('chat.tabNavigation.needsInput') }) }).textContent).toBe('1');
+    expect(ui.getByRole('button', { name: t('chat.tabNavigation.badge', { title: 'Here', status: t('chat.tabNavigation.active') }) }).textContent).toBe('3');
+    expect(container.querySelectorAll('.claudian-tab-badge-count')).toHaveLength(1);
+  });
+
   it('renders whole localized badge names for every status without translating titles or labels', () => {
     const since = testDate().getTime();
     const rows = [

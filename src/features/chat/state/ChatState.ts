@@ -329,7 +329,7 @@ export class ChatState {
   get attention(): TabAttention { return this.sessionAttention.attention; }
   get requiresAction(): boolean { return this.sessionAttention.requiresAction; }
   get reviewEpoch(): number { return this.sessionAttention.reviewEpoch; }
-  setActionRequired(required: boolean): void { this.sessionAttention.setActionRequired(required); }
+  setActionRequired(required: boolean, count?: number): void { this.sessionAttention.setActionRequired(required, count); }
   markReviewRequired(outcome: TabReviewOutcome = 'completed'): void { this.sessionAttention.markReviewRequired(outcome); }
   acknowledgeReview(): void { this.sessionAttention.acknowledgeReview(); }
 

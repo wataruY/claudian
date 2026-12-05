@@ -246,3 +246,10 @@ button.claudian-tab-undo-close:focus-visible {
     animation: none;
   }
 }
+
+/* How many requests await the user, beside the tab number. */
+.claudian-tab-badge-count {
+  margin-inline-start: 3px;
+  font-size: calc(10 * var(--claudian-font-px));
+  opacity: 0.85;
+}

@@ -221,6 +221,24 @@ describe('ChatState', () => {
       expect(onAttentionChanged).toHaveBeenLastCalledWith(null);
     });
 
+    it('reports how many requests await the user, and the wait keeps its start while the count changes', () => {
+      vi.spyOn(Date, 'now').mockReturnValueOnce(100).mockReturnValueOnce(200);
+      const onAttentionChanged = vi.fn();
+      const chatState = new ChatState({ onAttentionChanged });
+
+      chatState.setActionRequired(true, 1);
+      chatState.setActionRequired(true, 3);
+      expect(chatState.attention).toEqual({ kind: 'action-required', since: 100, count: 3 });
+      expect(onAttentionChanged).toHaveBeenCalledTimes(2);
+
+      chatState.setActionRequired(true, 3);
+      expect(onAttentionChanged).toHaveBeenCalledTimes(2);
+
+      chatState.setActionRequired(true, 1);
+      expect(chatState.attention).toEqual({ kind: 'action-required', since: 100 });
+      expect(onAttentionChanged).toHaveBeenCalledTimes(3);
+    });
+
     it('keeps action-required attention when review is acknowledged', () => {
       const chatState = new ChatState();
 

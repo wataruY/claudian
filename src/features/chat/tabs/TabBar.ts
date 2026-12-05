@@ -310,6 +310,8 @@ export class TabBar {
     badgeEl.textContent = isTitleExpanded
       ? label ?? this.#truncateExpandedTitle(item.title)
       : String(item.index);
+    const count = pendingCount(item);
+    if (count > 1) badgeEl.createSpan({ cls: 'claudian-tab-badge-count', text: String(count), attr: { 'aria-hidden': 'true' } });
     badgeEl.toggleClass('claudian-tab-badge-expanded', isTitleExpanded);
     badgeEl.setAttribute('data-title-expanded', isTitleExpanded ? 'true' : 'false');
     // Obsidian uses aria-label for hover tooltips here; adding title causes duplicate tooltip text.
@@ -519,7 +521,10 @@ export class TabBar {
 
   #getBadgeStatusLabel(item: TabBarItem): string {
     if (item.isActive) return t('chat.tabNavigation.active');
-    if (item.attention?.kind === 'action-required') return t('chat.tabNavigation.needsInput');
+    if (item.attention?.kind === 'action-required') {
+      const count = pendingCount(item);
+      return count > 1 ? t('chat.tabNavigation.needsInputCount', { count }) : t('chat.tabNavigation.needsInput');
+    }
     if (item.isWorking) return t('chat.tabNavigation.working');
     if (item.attention?.kind === 'review') {
       return item.attention.outcome === 'error'
@@ -537,4 +542,9 @@ export class TabBar {
 
     return `${chars.slice(0, EXPANDED_TITLE_MAX_LENGTH - TRUNCATED_TITLE_SUFFIX.length).join('')}${TRUNCATED_TITLE_SUFFIX}`;
   }
+}
+
+/** Requests awaiting the user, as the badge shows them: only while it reads action-required. */
+function pendingCount(item: TabBarItem): number {
+  return !item.isActive && item.attention?.kind === 'action-required' ? item.attention.count ?? 1 : 0;
 }
