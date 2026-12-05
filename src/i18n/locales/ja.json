@@ -243,6 +243,12 @@
       "differentConversation": "この質問は別の会話に属しています。",
       "sideUnavailable": "このサイドチャットは利用できなくなりました。"
     },
+    "form": {
+      "title": "フォーム",
+      "submit": "送信",
+      "invalid": "この値は必要な形式と一致しません。",
+      "cancelled": "キャンセルしました"
+    },
     "tools": {
       "calls": "ツール呼び出し",
       "output": "出力",
@@ -281,6 +287,7 @@
       "messageSession": "セッションにメッセージを送信",
       "stopSession": "セッションを停止",
       "readSession": "セッションを読み取る",
+      "askForm": "ユーザーに質問（フォーム）",
       "continueAgent": "Agent を継続",
       "listAgents": "Agent 一覧",
       "interruptAgent": "Agent を中断",

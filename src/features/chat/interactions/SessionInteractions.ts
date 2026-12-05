@@ -1,9 +1,11 @@
 import { Notice } from 'obsidian';
 
 import type { ProviderActionKind, ProviderApprovalInteractionRequest } from '@/core/execution';
+import type { SessionToolAskFormArgs, SessionToolAskFormResult } from '@/core/session-tools/askFormSpec';
 import { TOOL_ASK_USER_QUESTION } from '@/core/tools/toolNames';
 import type { ApprovalDecision, AskUserAnswers, ToolCallInfo } from '@/core/types';
 import { askOptionValue, parseAskUserQuestions, validateAskUserAnswers } from '@/features/chat/interactions/askUserQuestions';
+import { type AskFormDraft, createFormDraft, InlineA2UIForm } from '@/features/chat/interactions/InlineA2UIForm';
 import { type InlineActionPicker, type InlineAskQuestionConfig, InlineAskUserQuestion } from '@/features/chat/interactions/InlineAskUserQuestion';
 import { QuestionInteractionState } from '@/features/chat/interactions/QuestionInteractionState';
 import { setToolIcon } from '@/features/chat/rendering/tools/toolContentPrimitives';
@@ -57,12 +59,14 @@ export interface PendingInteractionQuestion {
 /** A pending request as plain data, exactly as the prompt shows it. */
 export interface PendingInteractionSnapshot {
   readonly interactionId: string;
-  readonly kind: 'approval' | 'question';
+  readonly kind: 'approval' | 'question' | 'form';
   readonly toolName?: string;
   readonly description?: string;
   readonly decisionReason?: string;
   readonly blockedPath?: string;
   readonly questions: readonly PendingInteractionQuestion[];
+  /** Present for `form`: the title and component count, since a form is answered only in its prompt. */
+  readonly form?: { readonly title?: string; readonly componentCount: number };
 }
 
 interface AsyncQuestionDelivery {
@@ -74,20 +78,35 @@ interface AsyncQuestionDelivery {
 type PendingPromptKind =
   | { readonly kind: 'question' }
   | { readonly kind: 'async-question'; readonly asyncQuestion: { tool: ToolCallInfo; readonly abort: AbortController } }
-  | { readonly kind: 'approval'; readonly approval: ApprovalPromptRequest };
+  | { readonly kind: 'approval'; readonly approval: ApprovalPromptRequest }
+  | { readonly kind: 'form'; readonly form: SessionToolAskFormArgs };
 
-type InlinePromptOptions = PendingPromptKind & {
+type QuestionPromptKind = Exclude<PendingPromptKind, { readonly kind: 'form' }>;
+type FormPromptKind = Extract<PendingPromptKind, { readonly kind: 'form' }>;
+
+type InlinePromptOptions = QuestionPromptKind & {
   readonly input: Record<string, unknown>;
   readonly signal?: AbortSignal;
   readonly config?: InlineAskQuestionConfig;
 };
 
-type PendingPrompt = InlinePromptOptions & {
+type QuestionPrompt = InlinePromptOptions & {
   readonly state: QuestionInteractionState;
   readonly resolve: (answers: Record<string, string | string[]> | null) => void;
   readonly abort: () => void;
   inline: InlineAskUserQuestion | null;
 };
+
+/** A form keeps its own draft and result; it shares only the pending map and its lifecycle hooks. */
+type FormPrompt = FormPromptKind & {
+  readonly signal?: AbortSignal;
+  readonly draft: AskFormDraft;
+  readonly resolve: (result: SessionToolAskFormResult) => void;
+  readonly abort: () => void;
+  inline: InlineA2UIForm | null;
+};
+
+type PendingPrompt = QuestionPrompt | FormPrompt;
 
 /** Session-owned requests, answer drafts and delivery; widgets are optional presentation. */
 export class SessionInteractions {
@@ -205,6 +224,23 @@ export class SessionInteractions {
     return this.#showInline(interactionId, { kind: 'question', input, signal, config });
   }
 
+  /** Resolves when the user submits or cancels, or when the signal aborts or the prompt is dismissed. */
+  askForm(interactionId: string, form: SessionToolAskFormArgs, signal?: AbortSignal): Promise<SessionToolAskFormResult> {
+    if (signal?.aborted) return Promise.resolve({ status: 'cancelled' });
+    if (this.pending.has(interactionId)) return Promise.reject(new Error(`Duplicate inline interaction: ${interactionId}`));
+    return new Promise(resolve => {
+      const entry: FormPrompt = {
+        kind: 'form', form: structuredClone(form), signal, draft: createFormDraft(form), resolve,
+        abort: () => this.#finishForm(interactionId, entry, { status: 'cancelled' }), inline: null,
+      };
+      this.pending.set(interactionId, entry);
+      this.#publish();
+      this.deps.onPendingChanged?.(interactionId, true);
+      signal?.addEventListener('abort', entry.abort, { once: true });
+      this.#mount(interactionId, entry);
+    });
+  }
+
   get pendingCount(): number { return this.pending.size; }
 
   /** Pending requests in arrival order, including ones no presentation shows. */
@@ -218,6 +254,9 @@ export class SessionInteractions {
    */
   async answer(interactionId: string, answers: AskUserAnswers): Promise<void> {
     const entry = this.pending.get(interactionId);
+    if (entry?.kind === 'form') {
+      throw new Error(`Interaction "${interactionId}" is a form and can only be answered in its prompt`);
+    }
     if (!entry?.state.acceptsAnswer) {
       throw new Error(`Interaction "${interactionId}" is not awaiting an answer`);
     }
@@ -260,7 +299,8 @@ export class SessionInteractions {
 
   dismiss(interactionId: string): void {
     const entry = this.pending.get(interactionId);
-    if (entry) this.#finish(interactionId, entry, null);
+    if (entry?.kind === 'form') this.#finishForm(interactionId, entry, { status: 'cancelled' });
+    else if (entry) this.#finish(interactionId, entry, null);
   }
 
   dismissAll(): void {
@@ -276,7 +316,7 @@ export class SessionInteractions {
     if (this.pending.has(interactionId)) return Promise.reject(new Error(`Duplicate inline interaction: ${interactionId}`));
     const input = structuredClone(options.input);
     return new Promise(resolve => {
-      const entry: PendingPrompt = {
+      const entry: QuestionPrompt = {
         ...options, input, state: new QuestionInteractionState(), resolve,
         abort: () => this.#finish(interactionId, entry, null), inline: null,
       };
@@ -290,13 +330,15 @@ export class SessionInteractions {
   }
 
   #mount(id: string, entry: PendingPrompt): void {
-    if (entry.inline || entry.state.resolved) return;
+    if (entry.inline || (entry.kind !== 'form' && entry.state.resolved)) return;
     const parent = this.deps.getPromptParentEl();
     if (!parent) return;
     this.#restorePresentation = this.deps.onBeforeShow?.();
-    const inline = new InlineAskUserQuestion(parent, entry.input,
-      result => this.#finish(id, entry, result), undefined,
-      { ...entry.config, state: entry.state, ...(entry.kind === 'approval' && !entry.config?.actionPicker ? { headerEl: createApprovalHeader(parent, entry.approval) } : {}) });
+    const inline = entry.kind === 'form'
+      ? new InlineA2UIForm(parent, entry.form, entry.draft, result => this.#finishForm(id, entry, result))
+      : new InlineAskUserQuestion(parent, entry.input,
+        result => this.#finish(id, entry, result), undefined,
+        { ...entry.config, state: entry.state, ...(entry.kind === 'approval' && !entry.config?.actionPicker ? { headerEl: createApprovalHeader(parent, entry.approval) } : {}) });
     entry.inline = inline;
     try {
       inline.render();
@@ -309,7 +351,7 @@ export class SessionInteractions {
     }
   }
 
-  #finish(id: string, entry: PendingPrompt, result: Record<string, string | string[]> | null): void {
+  #finish(id: string, entry: QuestionPrompt, result: Record<string, string | string[]> | null): void {
     if (this.pending.get(id) !== entry) return;
     this.pending.delete(id);
     entry.state.resolve();
@@ -323,6 +365,19 @@ export class SessionInteractions {
       tool.questionStatus = tool.resolvedAnswers ? undefined : 'expired';
       this.asyncDelivery?.onChange(tool);
     }
+    this.#publish();
+    this.deps.onPendingChanged?.(id, false);
+    this.#syncSuppression();
+    if (this.pending.size === 0) this.#restorePresentation?.();
+    entry.resolve(result);
+  }
+
+  #finishForm(id: string, entry: FormPrompt, result: SessionToolAskFormResult): void {
+    if (this.pending.get(id) !== entry) return;
+    this.pending.delete(id);
+    entry.signal?.removeEventListener('abort', entry.abort);
+    entry.inline?.disposePresentation();
+    entry.inline = null;
     this.#publish();
     this.deps.onPendingChanged?.(id, false);
     this.#syncSuppression();
@@ -381,6 +436,13 @@ function createApprovalHeader(parentEl: HTMLElement, request: ApprovalPromptRequ
 }
 
 function snapshotPending(interactionId: string, entry: PendingPrompt): PendingInteractionSnapshot {
+  if (entry.kind === 'form') {
+    const { title } = entry.form;
+    return {
+      interactionId, kind: 'form', questions: [],
+      form: { ...(title !== undefined ? { title } : {}), componentCount: entry.form.components.length },
+    };
+  }
   const approval = entry.kind === 'approval' ? entry.approval : undefined;
   const questions = parseAskUserQuestions(entry.input).map((question): PendingInteractionQuestion => ({
     ...(question.id !== undefined ? { id: question.id } : {}),

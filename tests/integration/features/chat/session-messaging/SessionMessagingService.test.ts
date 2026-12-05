@@ -404,6 +404,47 @@ it('queues a steer while the recipient waits on a question, and never resends an
   expect(native.requests.map(request => decodeSessionMessage(requestText(request))?.text)).toEqual(['Start', 'While asking']);
 });
 
+describe('user forms', () => {
+  const form = { components: [{ id: 'root', component: 'CheckBox' as const, label: 'Proceed', value: { path: '/ok' as const } }] };
+
+  it('waits in the caller\'s live session until the turn stops, then reports the form cancelled', async () => {
+    const h = (await setup());
+    await h.binding.port.send({ sessionId: 'recipient', text: 'Start' }, signal());
+    await waitFor(() => expect(h.backend.sessions[0]?.requests).toHaveLength(1));
+    const model = h.pool.get('recipient')!.peekModel!;
+    const caller = h.service.bindSessionTools('recipient');
+
+    const answer = caller.port.askForm(form, signal());
+    await waitFor(() => expect(h.service.getPendingInteractions('recipient')).toMatchObject([{ kind: 'form' }]));
+    await expect(h.service.answerInteraction('recipient', h.service.getPendingInteractions('recipient')[0].interactionId, {}))
+      .rejects.toThrow(/form/);
+
+    model.inlinePrompts.dismissAll();
+    await expect(answer).resolves.toEqual({ status: 'cancelled' });
+    expect(h.service.getPendingInteractions('recipient')).toEqual([]);
+  });
+
+  it('cancels a pending form when the calling run is aborted', async () => {
+    const h = (await setup());
+    await h.binding.port.send({ sessionId: 'recipient', text: 'Start' }, signal());
+    await waitFor(() => expect(h.backend.sessions[0]?.requests).toHaveLength(1));
+    const caller = h.service.bindSessionTools('recipient');
+    const controller = new AbortController();
+
+    const answer = caller.port.askForm(form, controller.signal);
+    await waitFor(() => expect(h.service.getPendingInteractions('recipient')).toHaveLength(1));
+    controller.abort();
+
+    await expect(answer).resolves.toEqual({ status: 'cancelled' });
+    expect(h.service.getPendingInteractions('recipient')).toEqual([]);
+  });
+
+  it('tells the model when the session has no open view to ask in', async () => {
+    const h = (await setup());
+    await expect(h.binding.port.askForm(form, signal())).rejects.toThrow(/not open in a chat view/);
+  });
+});
+
 it.each(['sender', 'archived', 'missing'])('rejects unavailable recipient %s without creating a runtime', async sessionId => {
   const h = (await setup());
   await expect(h.binding.port.send({ sessionId, text: 'Hello' }, signal())).rejects.toThrow();

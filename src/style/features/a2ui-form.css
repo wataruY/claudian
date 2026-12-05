@@ -1,0 +1,174 @@
+/* A2UI form - inline form the agent composes; the container reuses the ask-question frame */
+
+.claudian-a2ui-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.claudian-a2ui-column,
+.claudian-a2ui-row {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+
+.claudian-a2ui-column {
+  flex-direction: column;
+}
+
+.claudian-a2ui-row {
+  flex-flow: row wrap;
+  align-items: flex-start;
+}
+
+.claudian-a2ui-row > * {
+  flex: 1 1 8em;
+}
+
+:is(.claudian-a2ui-column, .claudian-a2ui-row)[data-justify="center"] { justify-content: center; }
+:is(.claudian-a2ui-column, .claudian-a2ui-row)[data-justify="end"] { justify-content: flex-end; }
+:is(.claudian-a2ui-column, .claudian-a2ui-row)[data-justify="spaceBetween"] { justify-content: space-between; }
+:is(.claudian-a2ui-column, .claudian-a2ui-row)[data-justify="spaceAround"] { justify-content: space-around; }
+:is(.claudian-a2ui-column, .claudian-a2ui-row)[data-justify="spaceEvenly"] { justify-content: space-evenly; }
+:is(.claudian-a2ui-column, .claudian-a2ui-row)[data-align="start"] { align-items: flex-start; }
+:is(.claudian-a2ui-column, .claudian-a2ui-row)[data-align="center"] { align-items: center; }
+:is(.claudian-a2ui-column, .claudian-a2ui-row)[data-align="end"] { align-items: flex-end; }
+:is(.claudian-a2ui-column, .claudian-a2ui-row)[data-align="stretch"] { align-items: stretch; }
+
+.claudian-a2ui-card {
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+
+.claudian-a2ui-divider {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.claudian-a2ui-divider.is-vertical {
+  align-self: stretch;
+  border-top: 0;
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.claudian-a2ui-text {
+  margin: 0;
+  color: var(--text-normal);
+}
+
+.claudian-a2ui-text.is-h1 { font-size: calc(18 * var(--claudian-font-px)); font-weight: 700; }
+.claudian-a2ui-text.is-h2 { font-size: calc(16 * var(--claudian-font-px)); font-weight: 700; }
+.claudian-a2ui-text.is-h3 { font-size: calc(15 * var(--claudian-font-px)); font-weight: 600; }
+.claudian-a2ui-text.is-h4 { font-size: calc(14 * var(--claudian-font-px)); font-weight: 600; }
+.claudian-a2ui-text.is-h5 { font-size: calc(13 * var(--claudian-font-px)); font-weight: 600; }
+.claudian-a2ui-text.is-caption { font-size: calc(12 * var(--claudian-font-px)); color: var(--text-muted); }
+
+.claudian-a2ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.claudian-a2ui-label {
+  padding: 0;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.claudian-a2ui-field .claudian-a2ui-input {
+  width: 100%;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.claudian-a2ui-field .claudian-a2ui-input[aria-invalid="true"] {
+  border-color: var(--text-error);
+}
+
+.claudian-a2ui-error {
+  min-height: 0;
+  font-size: calc(12 * var(--claudian-font-px));
+  color: var(--text-error);
+}
+
+.claudian-a2ui-error:empty {
+  display: none;
+}
+
+.claudian-a2ui-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.claudian-a2ui-options,
+.claudian-a2ui-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+button.claudian-a2ui-chip {
+  height: auto;
+  padding: 3px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--text-normal);
+}
+
+button.claudian-a2ui-chip[aria-pressed="true"] {
+  border-color: var(--interactive-accent);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+button.claudian-a2ui-chip:focus-visible,
+button.claudian-a2ui-form-button:focus-visible {
+  outline: 2px solid var(--claudian-ask-accent);
+  outline-offset: 1px;
+}
+
+.claudian-a2ui-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.claudian-a2ui-slider .claudian-a2ui-input {
+  flex: 1;
+}
+
+.claudian-a2ui-slider-value {
+  min-width: 3ch;
+  text-align: end;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.claudian-a2ui-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 12px 10px;
+}
+
+button.claudian-a2ui-form-button {
+  height: auto;
+  padding: 4px 14px;
+  font-family: inherit;
+  font-size: inherit;
+}

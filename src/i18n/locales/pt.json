@@ -243,6 +243,12 @@
       "differentConversation": "Esta pergunta pertence a outra conversa.",
       "sideUnavailable": "Esta conversa lateral não está mais disponível."
     },
+    "form": {
+      "title": "Formulário",
+      "submit": "Enviar",
+      "invalid": "Este valor não corresponde ao formato exigido.",
+      "cancelled": "Cancelado"
+    },
     "tools": {
       "calls": "Chamadas de ferramentas",
       "output": "Saída",
@@ -281,6 +287,7 @@
       "messageSession": "Enviar mensagem à sessão",
       "stopSession": "Parar sessão",
       "readSession": "Ler sessão",
+      "askForm": "Perguntar ao usuário (formulário)",
       "continueAgent": "Continuar Agent",
       "listAgents": "Listar Agents",
       "interruptAgent": "Interromper Agent",

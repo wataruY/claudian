@@ -243,6 +243,12 @@
       "differentConversation": "此问题属于另一段对话。",
       "sideUnavailable": "此侧边对话已不可用。"
     },
+    "form": {
+      "title": "表单",
+      "submit": "提交",
+      "invalid": "此值与要求的格式不符。",
+      "cancelled": "已取消"
+    },
     "tools": {
       "calls": "工具调用",
       "output": "输出",
@@ -281,6 +287,7 @@
       "messageSession": "向会话发送消息",
       "stopSession": "停止会话",
       "readSession": "读取会话",
+      "askForm": "询问用户（表单）",
       "continueAgent": "继续 Agent 任务",
       "listAgents": "列出 Agents",
       "interruptAgent": "中断 Agent",

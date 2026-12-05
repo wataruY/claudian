@@ -10,6 +10,7 @@ const CHAT_STYLE_MODULES = readFileSync(path.resolve('src/style/index.css'), 'ut
   .match(/@import url\("\.\/[^"]+"\)/g)!
   .map((line) => line.slice('@import url("./'.length, -2))
   .filter((module) => /^(components|toolbar)\//.test(module) || [
+    'features/a2ui-form.css',
     'features/ask-user-question.css',
     'features/diff.css',
     'features/file-link.css',

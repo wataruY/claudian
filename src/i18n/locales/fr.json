@@ -243,6 +243,12 @@
       "differentConversation": "Cette question appartient à une autre conversation.",
       "sideUnavailable": "Cette conversation annexe n’est plus disponible."
     },
+    "form": {
+      "title": "Formulaire",
+      "submit": "Envoyer",
+      "invalid": "Cette valeur ne correspond pas au format requis.",
+      "cancelled": "Annulé"
+    },
     "tools": {
       "calls": "Appels d’outils",
       "output": "Sortie",
@@ -281,6 +287,7 @@
       "messageSession": "Envoyer un message à la session",
       "stopSession": "Arrêter la session",
       "readSession": "Lire la session",
+      "askForm": "Interroger l’utilisateur (formulaire)",
       "continueAgent": "Reprendre l’Agent",
       "listAgents": "Lister les Agents",
       "interruptAgent": "Interrompre l’Agent",

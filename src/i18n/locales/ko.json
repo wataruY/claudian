@@ -243,6 +243,12 @@
       "differentConversation": "이 질문은 다른 대화의 질문입니다.",
       "sideUnavailable": "이 사이드 채팅은 더 이상 사용할 수 없습니다."
     },
+    "form": {
+      "title": "양식",
+      "submit": "제출",
+      "invalid": "이 값이 필요한 형식과 일치하지 않습니다.",
+      "cancelled": "취소됨"
+    },
     "tools": {
       "calls": "도구 호출",
       "output": "출력",
@@ -281,6 +287,7 @@
       "messageSession": "세션에 메시지 보내기",
       "stopSession": "세션 중지",
       "readSession": "세션 읽기",
+      "askForm": "사용자에게 질문(양식)",
       "continueAgent": "Agent 계속 실행",
       "listAgents": "Agent 목록",
       "interruptAgent": "Agent 중단",

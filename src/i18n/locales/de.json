@@ -243,6 +243,12 @@
       "differentConversation": "Diese Frage gehört zu einer anderen Unterhaltung.",
       "sideUnavailable": "Dieser Nebenchat ist nicht mehr verfügbar."
     },
+    "form": {
+      "title": "Formular",
+      "submit": "Absenden",
+      "invalid": "Dieser Wert entspricht nicht dem erforderlichen Format.",
+      "cancelled": "Abgebrochen"
+    },
     "tools": {
       "calls": "Werkzeugaufrufe",
       "output": "Ausgabe",
@@ -281,6 +287,7 @@
       "messageSession": "Sitzung benachrichtigen",
       "stopSession": "Sitzung stoppen",
       "readSession": "Sitzung lesen",
+      "askForm": "Nutzer fragen (Formular)",
       "continueAgent": "Agent fortsetzen",
       "listAgents": "Agents auflisten",
       "interruptAgent": "Agent unterbrechen",

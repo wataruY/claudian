@@ -6,6 +6,8 @@ import {
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import type { ProviderId } from '@/core/providers/types';
 import type {
+  SessionToolAskFormArgs,
+  SessionToolAskFormResult,
   SessionToolDestinations,
   SessionToolListDestinationsArgs,
   SessionToolProviderDestination,
@@ -74,6 +76,7 @@ export class SessionMessagingService {
         list: (args, signal) => invoke(signal, current => this.list(conversationId, args, current)),
         send: (args, signal) => invoke(signal, current => this.send(conversationId, args, current)),
         read: (args, signal) => invoke(signal, current => this.read(args, current)),
+        askForm: (args, signal) => invoke(signal, current => this.askForm(conversationId, args, current)),
       },
       dispose: () => binding.abort(new Error('The caller session binding was released')),
     };
@@ -123,6 +126,13 @@ export class SessionMessagingService {
     const model = this.liveModel(sessionId);
     if (!model) return Promise.reject(new Error(`Interaction "${interactionId}" is not awaiting an answer`));
     return model.inlinePrompts.answer(interactionId, answers);
+  }
+
+  /** Shows the form in the caller's live conversation and waits for the user. */
+  private askForm(conversationId: string, args: SessionToolAskFormArgs, signal: AbortSignal): Promise<SessionToolAskFormResult> {
+    const model = this.liveModel(conversationId);
+    if (!model) return Promise.reject(new Error('This session is not open in a chat view, so the user cannot be asked. Ask in your reply instead.'));
+    return model.inlinePrompts.askForm(`form:${crypto.randomUUID()}`, args, signal);
   }
 
   private liveModel(sessionId: string) {

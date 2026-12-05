@@ -243,6 +243,12 @@
       "differentConversation": "This question belongs to a different conversation.",
       "sideUnavailable": "This side chat is no longer available."
     },
+    "form": {
+      "title": "Form",
+      "submit": "Submit",
+      "invalid": "This value does not match the required format.",
+      "cancelled": "Cancelled"
+    },
     "tools": {
       "calls": "Tool calls",
       "output": "Output",
@@ -281,6 +287,7 @@
       "messageSession": "Message session",
       "stopSession": "Stop session",
       "readSession": "Read session",
+      "askForm": "Ask user (form)",
       "continueAgent": "Continue agent",
       "listAgents": "List agents",
       "interruptAgent": "Interrupt agent",
