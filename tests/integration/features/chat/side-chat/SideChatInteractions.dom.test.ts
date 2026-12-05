@@ -481,3 +481,22 @@ it.each(['accepted', 'rejected', 'ambiguous'] as const)('accepts an echoed side 
     render.resolve(); harness.controller.runtime!.cancel(); native.complete(); await started;
   }
 });
+
+it('takes Escape routed from the view for a side-chat prompt only while focus is inside it', async () => {
+  const harness = await createHarness();
+  const { started } = await startSideChat(harness);
+  harness.controller.expand();
+  const native = harness.backend.latest;
+  const answer = native.config.interactionPort.askUserQuestion({
+    interactionId: 'ask', sessionInstanceId: native.sessionInstanceId, turnId: native.activeTurnId, kind: 'question',
+    input: { questions: [{ question: 'Pick one', options: [{ label: 'Yes', description: '' }] }] },
+  }, new AbortController().signal);
+  const region = screen.getByRole('region', { name: 'Question' });
+
+  expect(harness.controller.handleEscape()).toBe(false);
+  region.focus();
+  expect(harness.controller.handleEscape()).toBe(true);
+  await expect(answer).resolves.toEqual({ interactionId: 'ask', answers: null });
+  native.complete();
+  await started;
+});

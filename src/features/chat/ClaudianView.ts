@@ -682,8 +682,9 @@ export class ClaudianView extends ItemView implements ZenModeSource {
       const activeTab = this.tabManager?.getActiveTab();
       // Composition owns Escape; consuming it keeps Obsidian from refocusing the note.
       if (e.isComposing || this.sessions.isComposing || activeTab?.dom.inputEl.isComposing?.()) return false;
-      // A form with focus takes Escape first: its tag listbox closes, then the form cancels.
+      // A prompt with focus takes Escape first, in the main chat or the side chat.
       if (activeTab?.controllers.inlinePrompts.handleEscape()) return false;
+      if (activeTab?.controllers.sideChatController.handleEscape()) return false;
       if (this.sessions.handleEscape()) return false;
       if (this.tabBar?.handleEscape()) return false;
       if (activeTab?.ui.navigationSidebar.handleEscape()) return false;

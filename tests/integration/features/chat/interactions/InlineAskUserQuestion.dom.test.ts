@@ -265,3 +265,24 @@ it('describes each choice with its visible description', () => {
   })).toBeTruthy();
   expect(view.getByRole('button', { name: 'Allow once', description: '' })).toBeTruthy();
 });
+
+it('takes Escape routed from the view: the focused custom input steps back, then the prompt dismisses', () => {
+  const resolve = vi.fn();
+  const panel = new InlineAskUserQuestion(document.body.createDiv(), {
+    questions: [{ question: 'Which checks?', isOther: true, options: [{ label: 'Lint' }] }],
+  }, resolve);
+  panel.render();
+  expect(panel.handleEscape()).toBe(false);
+
+  const root = within(document.body).getByRole('region', { name: 'Question' });
+  root.focus();
+  const input = within(root).getByRole('textbox');
+  input.focus();
+  fireEvent.focus(input);
+  expect(panel.handleEscape()).toBe(true);
+  expect(resolve).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(root);
+
+  expect(panel.handleEscape()).toBe(true);
+  expect(resolve).toHaveBeenCalledWith(null);
+});

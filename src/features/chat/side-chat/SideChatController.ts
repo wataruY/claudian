@@ -104,6 +104,8 @@ export class SideChatController {
     return this.#runtime;
   }
 
+  handleEscape(): boolean { return this.#runtime?.handleEscape() ?? false; }
+
   setCollapsedHost(host: HTMLElement | null): void {
     this.#collapsedHost = host;
     this.#panel?.setCollapsedHost(host);

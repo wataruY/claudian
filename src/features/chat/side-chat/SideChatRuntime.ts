@@ -214,6 +214,9 @@ export class SideChatRuntime {
     }
   }
 
+  /** Escape for the shown side-chat prompt when focus is in it; the view's keymap calls this. */
+  handleEscape(): boolean { return this.#prompts.handleEscape(); }
+
   detachPresentation(): void {
     this.#visibilityObserver?.disconnect();
     this.#visibilityObserver = null;

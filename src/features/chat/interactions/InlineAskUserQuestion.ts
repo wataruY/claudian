@@ -159,6 +159,26 @@ export class InlineAskUserQuestion {
     return !!this.rootEl?.contains(this.rootEl.ownerDocument.activeElement);
   }
 
+  /**
+   * Escape while focus is in the prompt: a focused text input steps back to the options, otherwise the prompt is dismissed.
+   * Obsidian's keymap takes Escape before the prompt sees it, so the chat view routes it here.
+   */
+  handleEscape(): boolean {
+    if (!this.hasFocus()) return false;
+    if (!this.state.submitting) this.#escape();
+    return true;
+  }
+
+  #escape(): void {
+    if (!this.isInputFocused) {
+      this.#handleResolve(null);
+      return;
+    }
+    this.isInputFocused = false;
+    (this.rootEl?.ownerDocument.activeElement as HTMLElement | null)?.blur();
+    this.rootEl?.focus();
+  }
+
   /** Takes keyboard focus, as the prompt does when it first appears. */
   focus(): void {
     if (!this.rootEl || this.rootEl.hidden) return;
@@ -575,7 +595,7 @@ export class InlineAskUserQuestion {
       case 'Escape':
         e.preventDefault();
         e.stopPropagation();
-        this.#handleResolve(null);
+        this.#escape();
         return true;
       default:
         return false;
@@ -596,9 +616,7 @@ export class InlineAskUserQuestion {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        this.isInputFocused = false;
-        (this.rootEl?.ownerDocument.activeElement as HTMLElement | null)?.blur();
-        this.rootEl?.focus();
+        this.#escape();
         return;
       }
       if (e.key === 'Tab' || e.key === 'Enter') {
