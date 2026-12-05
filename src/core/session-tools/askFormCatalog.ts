@@ -45,6 +45,36 @@ const ExplainedApi: ComponentApi = {
   }).strict(),
 } as ComponentApi;
 
+export const TAG_PICKER_MAX_SUGGESTIONS = 5;
+
+// ChoicePicker already is "a labelled list of string values bound to a string array", so TagPicker
+// keeps its label, checks and value and replaces the fixed options with open-ended tags. The
+// primitives come from the same schemas, which keeps this file free of a direct zod dependency.
+const choiceShape = ChoicePickerApi.schema.shape;
+const optionShape = choiceShape.options.element.shape;
+const flag = choiceShape.filterable.unwrap().removeDefault();
+
+const TagPickerApi: ComponentApi = {
+  name: 'TagPicker',
+  schema: ChoicePickerApi.schema
+    .omit({ options: true, variant: true, displayStyle: true, filterable: true })
+    .extend({
+      suggestions: choiceShape.options.element
+        .omit({ label: true })
+        .extend({
+          description: optionShape.value.describe('Why you recommend this tag, plain text.').optional(),
+          recommended: flag.optional(),
+        })
+        .strict()
+        .array()
+        .max(TAG_PICKER_MAX_SUGGESTIONS)
+        .describe('Tags you suggest, each with the reason; shown beside the field.')
+        .optional(),
+      allowNew: flag.describe('Whether the user may enter tags the vault does not have; default true.').optional(),
+      max: SliderApi.schema.shape.max.int().positive().describe('The most tags that may be chosen.').optional(),
+    }).strict(),
+} as ComponentApi;
+
 let catalog: Catalog<ComponentApi> | undefined;
 
 /**
@@ -58,7 +88,7 @@ export function getAskFormCatalog(): Catalog<ComponentApi> {
     '0.9',
     [
       TextApi, ColumnApi, RowApi, CardApi, ExplainedApi, DividerApi,
-      TextFieldApi, CheckBoxApi, ChoicePickerApi, SliderApi, DateTimeInputApi,
+      TextFieldApi, CheckBoxApi, ChoicePickerApi, TagPickerApi, SliderApi, DateTimeInputApi,
     ],
     [
       RequiredImplementation, RegexImplementation, LengthImplementation, NumericImplementation,

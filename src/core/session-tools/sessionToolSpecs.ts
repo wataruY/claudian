@@ -279,7 +279,7 @@ const ASK_FORM_PROPERTIES = {
 } as const satisfies Record<string, SessionToolProperty>;
 
 const ASK_FORM_DESCRIPTION = [
-  'Ask the user for structured input through a form you compose, shown inline in the chat. Prefer it over AskUserQuestion in Claudian for choices, several fields, numbers, dates, or confirmations.',
+  'Ask the user for structured input through a form you compose, shown inline in the chat. Prefer it over AskUserQuestion in Claudian for choices, fields, numbers, dates, confirmations, or tags.',
   'The call blocks until the user submits or cancels.',
   'If the call fails because it timed out or was cancelled by the harness, end the turn; the user\'s answer arrives later as a <form_response> message.',
   'Build the form (A2UI v0.9 basic catalog) as a flat "components" list of {id, component, ...props}; exactly one component has id "root", and containers refer to children by id.',
@@ -292,17 +292,17 @@ const ASK_FORM_DESCRIPTION = [
   'TextField {label, value, variant?: shortText|longText|number|obscured};',
   'CheckBox {label, value};',
   'ChoicePicker {label?, options: [{label, value, description?: Markdown, shows cards}], value, variant?: mutuallyExclusive|multipleSelection, displayStyle?: checkbox|chips};',
+  'TagPicker {label?, value, suggestions?: [{value, description?: why, plain text, no counts, recommended?}] max 5, allowNew?, max?}, vault tags with completion, value is an array of tags without "#";',
   'Slider {label?, min?, max, value};',
   'DateTimeInput {label?, value, enableDate?, enableTime?}.',
   'Every input\'s "value" is a binding {"path": "/key"} or a nested one like {"path": "/user/name"}; "data" sets initial values (nested objects allowed; ChoicePicker holds an array of option values even when one may be chosen; dates are ISO 8601).',
   'Inputs accept "checks": [{condition, message}]; submit is blocked and the message shown until the condition is true.',
   'A condition is a boolean binding such as {"path": "/agree"} or a call {"call": name, "args": {...}} to required {value}, regex {value, pattern}, length {value, min?, max?}, numeric {value, min?, max?}, email {value}, and/or {values: [..]}, not {value}.',
-  'Example: {"condition": {"call": "email", "args": {"value": {"path": "/mail"}}}, "message": "Enter a valid email"}.',
-  'required also passes for false, so require a checkbox with its path as the condition.',
+    'required also passes for false, so require a checkbox with its path as the condition.',
   'Text may be {"call": "formatString", "args": {"value": "Hi ${/user/name}"}}, which follows the data as the user edits; formatNumber, formatDate and pluralize also work.',
-  'There are no buttons, because Submit and Cancel are provided.',
-  'Use at most 60 components; validation errors say what to fix, so retry.',
-  'Returns {status: "submitted", values: <the data model>} with every bound key, or {status: "cancelled"} when the user cancels or the turn stops.',
+  'No buttons: Submit and Cancel are provided.',
+  'At most 60 components; errors say what to fix, so retry.',
+  'Returns {status: "submitted", values: <the data model>} with every bound key, or {status: "cancelled"}.',
 ].join(' ');
 
 export const SESSION_TOOL_SPECS: readonly SessionToolSpec[] = [

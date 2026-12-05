@@ -6,6 +6,7 @@ import type { SurfaceModel } from '@a2ui/web_core/state';
 import { isSafeRegex } from '../../../node_modules/@a2ui/web_core/src/v0_9/basic_catalog/functions/safe_regex.js';
 import { ASK_FORM_CATALOG_ID, getAskFormCatalog } from './askFormCatalog';
 import type { SessionToolAskFormArgs } from './askFormSpec';
+import { isValidTag, normalizeTag, tagKey } from './obsidianTag';
 
 const SURFACE_ID = 'form';
 
@@ -76,7 +77,8 @@ function emptyValue(component: AskFormComponent): unknown {
     case 'TextField':
     case 'DateTimeInput': return '';
     case 'CheckBox': return false;
-    case 'ChoicePicker': return [];
+    case 'ChoicePicker':
+    case 'TagPicker': return [];
     case 'Slider': return typeof component.min === 'number' ? component.min : 0;
     default: return undefined;
   }
@@ -105,6 +107,8 @@ function unsupportedUse(args: SessionToolAskFormArgs): string | undefined {
         return `${label}: "value" must be a binding like {"path": "/key"} below the root, so the answer reaches the data model.`;
       }
     }
+    const badTag = tagPickerProblem(component);
+    if (badTag) return `${label}: ${badTag}`;
     const undescribed = nonStringDescription(component);
     if (undescribed !== undefined) {
       return `${label}: option ${JSON.stringify(undescribed)} has a "description" that is not a string; it must be a Markdown string.`;
@@ -113,6 +117,21 @@ function unsupportedUse(args: SessionToolAskFormArgs): string | undefined {
     if (pattern !== undefined) {
       return `${label}: the regex check pattern ${JSON.stringify(pattern)} is invalid or unsafe (no backreferences or nested repetition).`;
     }
+  }
+  return undefined;
+}
+
+/** What is wrong with a TagPicker's suggestions: a value that cannot be a tag, or one listed twice. */
+function tagPickerProblem(component: AskFormComponent): string | undefined {
+  if (component.component !== 'TagPicker' || !Array.isArray(component.suggestions)) return undefined;
+  const seen = new Set<string>();
+  for (const suggestion of component.suggestions as readonly { value?: unknown }[]) {
+    const tag = normalizeTag(String(suggestion.value));
+    if (!isValidTag(tag)) {
+      return `suggestion ${JSON.stringify(suggestion.value)} is not a valid Obsidian tag (letters, digits, _ - / only, not all digits).`;
+    }
+    if (seen.has(tagKey(tag))) return `suggestion "${tag}" is listed twice; tags compare case-insensitively.`;
+    seen.add(tagKey(tag));
   }
   return undefined;
 }

@@ -41,6 +41,7 @@ describe('claudian_ask_user_form decoding', () => {
     expect(spec.inputSchema.required).toEqual(['components']);
     expect(spec.description.length).toBeLessThan(2500);
     expect(spec.description).toContain('root');
+    expect(spec.description).toContain('TagPicker');
   });
 
   it('decodes a valid form', () => {
@@ -124,6 +125,45 @@ describe('claudian_ask_user_form decoding', () => {
 
     it('rejects a description that is not a string', () => {
       expect(errorOf(picker([{ label: 'A', value: 'a', description: { path: '/x' } }]))).toMatch(/description.*string/i);
+    });
+  });
+
+  describe('TagPicker', () => {
+    const tags = (extra: Record<string, unknown> = {}) => withComponents([
+      { id: 'root', component: 'TagPicker', label: 'Tags', value: { path: '/tags' }, ...extra },
+    ], { data: { tags: ['idea'] } });
+    const suggestion = (value: string, extra: Record<string, unknown> = {}) => ({ value, ...extra });
+
+    it('accepts suggestions with a reason, allowNew and max', () => {
+      expect(decode(tags({
+        suggestions: [suggestion('bug-report', { description: 'The entry is a bug report', recommended: true }), suggestion('#Idea/new')],
+        allowNew: false,
+        max: 3,
+        checks: [{ condition: { call: 'required', args: { value: { path: '/tags' } } }, message: 'Pick one' }],
+      })).ok).toBe(true);
+      expect(decode(tags()).ok).toBe(true);
+    });
+
+    it.each([
+      ['an unknown key', { color: 'red' }, /color/],
+      ['options', { options: [{ label: 'A', value: 'a' }] }, /options/],
+      ['more than 5 suggestions', { suggestions: ['a', 'b', 'c', 'd', 'e', 'f'].map(value => suggestion(value)) }, /suggestions/],
+      ['a suggestion that is not an object', { suggestions: ['a'] }, /suggestions/],
+      ['a suggestion with a non-string reason', { suggestions: [suggestion('a', { description: { path: '/x' } })] }, /description/],
+      ['an unknown suggestion key', { suggestions: [suggestion('a', { label: 'A' })] }, /label/],
+      ['a non-integer max', { max: 1.5 }, /max/],
+      ['a suggestion that is not a valid tag', { suggestions: [suggestion('2024')] }, /"2024".*valid Obsidian tag/],
+      ['a suggestion with a forbidden character', { suggestions: [suggestion('a.b')] }, /"a\.b".*valid Obsidian tag/],
+      ['a duplicate suggestion', { suggestions: [suggestion('idea'), suggestion('#Idea')] }, /"Idea" is listed twice/],
+      ['a value without a binding', { value: ['a'] }, /"root".*binding/],
+      ['a value bound to the root', { value: { path: '/' } }, /"root".*binding/],
+    ])('rejects %s', (_label, extra, pattern) => {
+      expect(errorOf(tags(extra))).toMatch(pattern);
+    });
+
+    it('seeds the answer with an empty list when the data does not hold the key', () => {
+      const result = decode(withComponents([{ id: 'root', component: 'TagPicker', value: { path: '/t' } }]));
+      expect(result.ok).toBe(true);
     });
   });
 
