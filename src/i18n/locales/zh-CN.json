@@ -246,7 +246,6 @@
     "form": {
       "title": "表单",
       "submit": "提交",
-      "invalid": "此值与要求的格式不符。",
       "cancelled": "已取消"
     },
     "tools": {

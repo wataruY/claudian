@@ -246,7 +246,6 @@
     "form": {
       "title": "フォーム",
       "submit": "送信",
-      "invalid": "この値は必要な形式と一致しません。",
       "cancelled": "キャンセルしました"
     },
     "tools": {

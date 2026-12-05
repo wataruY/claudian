@@ -24,7 +24,10 @@ const FORM: SessionToolAskFormArgs = {
       id: 'tags', component: 'ChoicePicker', label: 'Tags', variant: 'multipleSelection', displayStyle: 'chips',
       options: [{ label: 'Fast', value: 'fast' }, { label: 'Safe', value: 'safe' }], value: { path: '/tags' },
     },
-    { id: 'name', component: 'TextField', label: 'Release name', value: { path: '/name' }, validationRegexp: '^[a-z]+$' },
+    {
+      id: 'name', component: 'TextField', label: 'Release name', value: { path: '/name' },
+      checks: [{ condition: { call: 'regex', args: { value: { path: '/name' }, pattern: '^[a-z]+$' } }, message: 'Lowercase letters only' }],
+    },
     { id: 'ok', component: 'CheckBox', label: 'Notify the team', value: { path: '/ok' } },
     { id: 'when', component: 'DateTimeInput', label: 'Deploy on', value: { path: '/when' }, enableDate: true },
     { id: 'level', component: 'Slider', label: 'Replicas', min: 1, max: 9, value: { path: '/level' } },
@@ -79,7 +82,7 @@ describe('A2UI form prompt', () => {
     expect(prompts.pendingCount).toBe(0);
   });
 
-  it('blocks submit while a field does not match its validationRegexp and accepts the corrected value', async () => {
+  it('blocks submit while a field fails its regex check and accepts the corrected value', async () => {
     const { parent, prompts, result, region } = open();
     const field = within(region).getByRole('textbox', { name: 'Release name' });
 
@@ -89,7 +92,7 @@ describe('A2UI form prompt', () => {
     expect(prompts.pendingCount).toBe(1);
     expect(region.isConnected).toBe(true);
     expect(field.getAttribute('aria-invalid')).toBe('true');
-    expect(within(region).getByRole('alert').textContent).toBe(t('chat.form.invalid'));
+    expect(within(region).getByText('Lowercase letters only').closest('[role="alert"]')).toBeTruthy();
     expect(document.activeElement).toBe(field);
     expect(await axe(parent)).toHaveNoViolations();
 
@@ -157,5 +160,96 @@ describe('A2UI form prompt', () => {
     await waitFor(() => expect(within(remounted).getByRole('textbox', { name: 'Release name' })).toHaveProperty('value', 'draft'));
     submit(remounted);
     await expect(result).resolves.toMatchObject({ values: { name: 'draft' } });
+  });
+});
+
+describe('A2UI form checks and bindings', () => {
+  const CHECKED: SessionToolAskFormArgs = {
+    title: 'Contact',
+    components: [
+      { id: 'root', component: 'Column', children: ['hello', 'name', 'email', 'terms'] },
+      { id: 'hello', component: 'Text', text: { call: 'formatString', args: { value: 'Hello ${/user/name}' } } },
+      { id: 'name', component: 'TextField', label: 'Your name', value: { path: '/user/name' } },
+      {
+        id: 'email', component: 'TextField', label: 'Email', value: { path: '/user/email' },
+        checks: [
+          { condition: { call: 'required', args: { value: { path: '/user/email' } } }, message: 'Email is required' },
+          { condition: { call: 'email', args: { value: { path: '/user/email' } } }, message: 'Not an email address' },
+        ],
+      },
+      {
+        id: 'terms', component: 'CheckBox', label: 'I agree', value: { path: '/agree' },
+        checks: [{ condition: { path: '/agree' }, message: 'Accept the terms' }],
+      },
+    ],
+    data: { user: { name: 'Ann' } },
+  };
+
+  it('blocks submit with the message of each failed check and lets a corrected form through', async () => {
+    const { parent, prompts, result, region } = open(CHECKED);
+    const email = within(region).getByRole('textbox', { name: 'Email' });
+
+    submit(region);
+
+    expect(prompts.pendingCount).toBe(1);
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+    expect(within(region).getByText('Email is required')).toBeTruthy();
+    expect(within(region).getByText('Accept the terms')).toBeTruthy();
+    expect(document.activeElement).toBe(email);
+    expect(await axe(parent)).toHaveNoViolations();
+
+    fireEvent.input(email, { target: { value: 'nope' } });
+    expect(within(region).queryByText('Email is required')).toBeNull();
+    expect(within(region).getByText('Not an email address')).toBeTruthy();
+
+    fireEvent.input(email, { target: { value: 'ann@example.com' } });
+    fireEvent.click(within(region).getByRole('checkbox', { name: 'I agree' }));
+    expect(email.getAttribute('aria-invalid')).toBeNull();
+    submit(region);
+
+    await expect(result).resolves.toEqual({
+      status: 'submitted',
+      values: { user: { name: 'Ann', email: 'ann@example.com' }, agree: true },
+    });
+  });
+
+  it('shows formatString text that follows the data it reads', () => {
+    const { region } = open(CHECKED);
+    expect(within(region).getByText('Hello Ann')).toBeTruthy();
+
+    fireEvent.input(within(region).getByRole('textbox', { name: 'Your name' }), { target: { value: 'Bo' } });
+
+    expect(within(region).getByText('Hello Bo')).toBeTruthy();
+  });
+
+  it('keeps shown problems and drafts across a detach and mount', async () => {
+    const { parent, prompts, region } = open(CHECKED);
+    fireEvent.input(within(region).getByRole('textbox', { name: 'Your name' }), { target: { value: 'Cy' } });
+
+    prompts.detachPresentation();
+    prompts.setActive(true);
+
+    const remounted = within(parent).getByRole('region', { name: 'Contact' });
+    await waitFor(() => expect(within(remounted).getByText('Hello Cy')).toBeTruthy());
+    submit(remounted);
+    expect(within(remounted).getByText('Email is required')).toBeTruthy();
+  });
+
+  it('renders a template list once per data item and writes each answer under its own item', async () => {
+    const { prompts, result, region } = open({
+      components: [
+        { id: 'root', component: 'Column', children: { componentId: 'row', path: '/guests' } },
+        { id: 'row', component: 'TextField', label: 'Guest', value: { path: 'name' } },
+      ],
+      data: { guests: [{ name: 'Ann' }, { name: 'Bo' }] },
+    });
+    const [first, second] = within(region).getAllByRole('textbox', { name: 'Guest' });
+    expect(first).toHaveProperty('value', 'Ann');
+
+    fireEvent.input(second!, { target: { value: 'Cy' } });
+    submit(region);
+
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { guests: [{ name: 'Ann' }, { name: 'Cy' }] } });
+    expect(prompts.pendingCount).toBe(0);
   });
 });

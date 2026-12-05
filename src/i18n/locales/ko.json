@@ -246,7 +246,6 @@
     "form": {
       "title": "양식",
       "submit": "제출",
-      "invalid": "이 값이 필요한 형식과 일치하지 않습니다.",
       "cancelled": "취소됨"
     },
     "tools": {

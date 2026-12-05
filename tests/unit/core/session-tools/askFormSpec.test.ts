@@ -11,7 +11,10 @@ const validForm = () => ({
       id: 'env', component: 'ChoicePicker', label: 'Environment', value: { path: '/env' },
       options: [{ label: 'Staging', value: 'staging' }, { label: 'Prod', value: 'prod' }],
     },
-    { id: 'notes', component: 'TextField', label: 'Notes', value: { path: '/notes' }, validationRegexp: '^[a-z ]*$' },
+    {
+      id: 'notes', component: 'TextField', label: 'Notes', value: { path: '/notes' },
+      checks: [{ condition: { call: 'regex', args: { value: { path: '/notes' }, pattern: '^[a-z ]*$' } }, message: 'Lowercase only' }],
+    },
     { id: 'ok', component: 'CheckBox', label: 'Confirm', value: { path: '/ok' } },
   ],
   data: { env: ['staging'], ok: true },
@@ -60,8 +63,8 @@ describe('claudian_ask_user_form decoding', () => {
   });
 
   it.each([
-    ['unknown component', { id: 'x', component: 'Button', text: 'hi' }, /unknown component "Button"/i],
-    ['unknown prop', { id: 'x', component: 'Text', text: 'hi', color: 'red' }, /unknown (prop|property).*"color"/i],
+    ['unknown component', { id: 'x', component: 'Button', text: 'hi' }, /Button/],
+    ['unknown prop', { id: 'x', component: 'Text', text: 'hi', color: 'red' }, /color/],
   ])('rejects %s', (_label, extra, pattern) => {
     expect(errorOf(withComponents([
       { id: 'root', component: 'Column', children: ['x', 'c'] },
@@ -75,26 +78,26 @@ describe('claudian_ask_user_form decoding', () => {
       { id: 'root', component: 'Column', children: ['c'] },
       { id: 'c', component: 'CheckBox', label: 'C', value: { path: '/c' } },
       { id: 'c', component: 'Text', text: 'again' },
-    ]))).toMatch(/duplicate id "c"/i);
+    ]))).toMatch(/duplicate.*'c'/i);
   });
 
   it('requires exactly one root', () => {
     expect(errorOf(withComponents([
       { id: 'a', component: 'CheckBox', label: 'C', value: { path: '/c' } },
-    ]))).toMatch(/"root"/);
+    ]))).toMatch(/root/);
   });
 
   it('rejects a child reference that does not resolve', () => {
     expect(errorOf(withComponents([
       { id: 'root', component: 'Column', children: ['missing'] },
-    ]))).toMatch(/"missing"/);
+    ]))).toMatch(/'missing'/);
   });
 
   it('rejects cycles', () => {
     expect(errorOf(withComponents([
       { id: 'root', component: 'Column', children: ['a'] },
       { id: 'a', component: 'Card', child: 'root' },
-    ]))).toMatch(/cycle/i);
+    ]))).toMatch(/circular/i);
   });
 
   it('rejects components not reachable from root', () => {
@@ -102,7 +105,7 @@ describe('claudian_ask_user_form decoding', () => {
       { id: 'root', component: 'Column', children: ['c'] },
       { id: 'c', component: 'CheckBox', label: 'C', value: { path: '/c' } },
       { id: 'orphan', component: 'Text', text: 'lost' },
-    ]))).toMatch(/"orphan".*reachable/i);
+    ]))).toMatch(/'orphan'.*reachable/i);
   });
 
   it('rejects more than 60 components', () => {
@@ -114,35 +117,9 @@ describe('claudian_ask_user_form decoding', () => {
     ]))).toMatch(/at most 60/i);
   });
 
-  it('requires at least one input component', () => {
-    expect(errorOf(withComponents([
-      { id: 'root', component: 'Text', text: 'nothing to answer' },
-    ]))).toMatch(/input component/i);
-  });
 
-  it.each(['/a/b', 'a', '/', '/a b', '/a.b'])('rejects binding path %s', (path) => {
-    expect(errorOf(withComponents([
-      { id: 'root', component: 'CheckBox', label: 'C', value: { path } },
-    ]))).toMatch(/binding path/i);
-  });
 
-  it('rejects a path bound by two inputs', () => {
-    expect(errorOf(withComponents([
-      { id: 'root', component: 'Column', children: ['a', 'b'] },
-      { id: 'a', component: 'CheckBox', label: 'A', value: { path: '/x' } },
-      { id: 'b', component: 'CheckBox', label: 'B', value: { path: '/x' } },
-    ]))).toMatch(/"\/x".*(more than one|bound)/i);
-  });
 
-  it.each([
-    ['TextField', { component: 'TextField', label: 'T', value: { path: '/k' } }, 5],
-    ['DateTimeInput', { component: 'DateTimeInput', value: { path: '/k' } }, true],
-    ['CheckBox', { component: 'CheckBox', label: 'C', value: { path: '/k' } }, 'yes'],
-    ['Slider', { component: 'Slider', max: 10, value: { path: '/k' } }, '3'],
-    ['ChoicePicker', { component: 'ChoicePicker', options: [{ label: 'A', value: 'a' }], value: { path: '/k' } }, 'a'],
-  ])('rejects data of the wrong type for %s', (_name, component, wrong) => {
-    expect(errorOf({ components: [{ id: 'root', ...component }], data: { k: wrong } })).toMatch(/data.*"k"/i);
-  });
 
   it('rejects a validationRegexp that does not compile', () => {
     expect(errorOf(withComponents([
@@ -154,5 +131,68 @@ describe('claudian_ask_user_form decoding', () => {
     expect(errorOf({})).toMatch(/components/);
     expect(errorOf({ components: 'nope' })).toMatch(/components/);
     expect(errorOf({ components: [], extra: 1 })).toMatch(/unexpected argument "extra"/i);
+  });
+});
+
+describe('claudian_ask_user_form checks, expressions and model-facing errors', () => {
+  const field = (extra: Record<string, unknown>) => ({
+    id: 'root', component: 'TextField', label: 'Email', value: { path: '/user/email' }, ...extra,
+  });
+
+  it('accepts checks, formatString text bound to data, and nested binding paths', () => {
+    const result = decode({
+      components: [
+        { id: 'root', component: 'Column', children: ['hello', 'email'] },
+        { id: 'hello', component: 'Text', text: { call: 'formatString', args: { value: 'Hi ${/user/name}' } } },
+        field({
+          id: 'email',
+          checks: [
+            { condition: { call: 'required', args: { value: { path: '/user/email' } } }, message: 'Required' },
+            { condition: { call: 'email', args: { value: { path: '/user/email' } } }, message: 'Not an email' },
+          ],
+        }),
+      ],
+      data: { user: { name: 'Ann' } },
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it('names the supported components when one is unknown', () => {
+    const error = errorOf(withComponents([{ id: 'root', component: 'Button', child: 'x' }]));
+    expect(error).toContain('Button');
+    for (const name of ['Column', 'TextField', 'ChoicePicker']) expect(error).toContain(name);
+  });
+
+  it('states a missing property once instead of once per schema alternative', () => {
+    const error = errorOf(withComponents([{ id: 'root', component: 'Text' }]));
+    expect(error).toContain('root');
+    expect(error.match(/text:/g)).toHaveLength(1);
+  });
+
+  it('rejects a function outside the supported set', () => {
+    const error = errorOf(withComponents([field({
+      checks: [{ condition: { call: 'openUrl', args: { url: 'https://example.com' } }, message: 'x' }],
+    })]));
+    expect(error).toContain('openUrl');
+  });
+
+  it.each(['(', '(a)\\1', '(a+)+$'])('rejects the regex check pattern %s that could never evaluate safely', (pattern) => {
+    const error = errorOf(withComponents([field({
+      checks: [{ condition: { call: 'regex', args: { value: { path: '/user/email' }, pattern } }, message: 'x' }],
+    })]));
+    expect(error).toMatch(/regex/i);
+    expect(error).toContain('"root"');
+  });
+
+  it('points validationRegexp users at checks', () => {
+    expect(errorOf(withComponents([field({ validationRegexp: '^a$' })]))).toMatch(/checks/);
+  });
+
+  it.each([
+    ['a literal value', 'hello'],
+    ['the root path', { path: '/' }],
+    ['a function call', { call: 'formatString', args: { value: 'x' } }],
+  ])('rejects an input whose value is %s instead of a binding below the root', (_label, value) => {
+    expect(errorOf(withComponents([field({ value })]))).toMatch(/"root".*(binding|path)/i);
   });
 });

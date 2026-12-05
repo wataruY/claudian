@@ -246,7 +246,6 @@
     "form": {
       "title": "Formular",
       "submit": "Absenden",
-      "invalid": "Dieser Wert entspricht nicht dem erforderlichen Format.",
       "cancelled": "Abgebrochen"
     },
     "tools": {

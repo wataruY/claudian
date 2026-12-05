@@ -1,4 +1,4 @@
-import { type AskFormInputComponent, bindingKey, decodeAskFormArgs, isInput } from '@/core/session-tools/askFormSpec';
+import { type AskFormComponent, decodeAskFormArgs } from '@/core/session-tools/askFormSpec';
 import type { ToolCallInfo } from '@/core/types';
 import { renderLinesExpanded } from '@/features/chat/rendering/tools/toolContentPrimitives';
 import { t } from '@/i18n/i18n';
@@ -36,11 +36,29 @@ export function getAskFormSummary(input: Record<string, unknown>): string {
   return '';
 }
 
-function formatValue(input: AskFormInputComponent, value: unknown): string {
-  if (input.component === 'CheckBox') return value === true ? '✓' : '✗';
-  if (input.component === 'TextField' && input.variant === 'obscured') return value ? '••••' : '';
-  if (input.component === 'ChoicePicker' && Array.isArray(value)) {
-    return value.map(item => input.options.find(option => option.value === item)?.label ?? String(item)).join(', ');
+/** The value a JSON Pointer such as "/user/name" addresses, or undefined when any step is missing. */
+function valueAt(values: Readonly<Record<string, unknown>>, pointer: string): unknown {
+  let current: unknown = values;
+  for (const step of pointer.split('/').slice(1)) {
+    if (typeof current !== 'object' || current === null) return undefined;
+    current = (current as Record<string, unknown>)[step.replace(/~1/g, '/').replace(/~0/g, '~')];
+  }
+  return current;
+}
+
+/** The pointer an input component writes its answer to; undefined for layout and display components. */
+function boundPath(component: AskFormComponent): string | undefined {
+  const { value } = component;
+  return typeof value === 'object' && value !== null && typeof (value as { path?: unknown }).path === 'string'
+    ? (value as { path: string }).path : undefined;
+}
+
+function formatValue(component: AskFormComponent, value: unknown): string {
+  if (component.component === 'CheckBox') return value === true ? '✓' : '✗';
+  if (component.component === 'TextField' && component.variant === 'obscured') return value ? '••••' : '';
+  if (component.component === 'ChoicePicker' && Array.isArray(value)) {
+    const options = Array.isArray(component.options) ? component.options as { label?: unknown; value?: unknown }[] : [];
+    return value.map(item => String(options.find(option => option.value === item)?.label ?? item)).join(', ');
   }
   return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 }
@@ -59,9 +77,10 @@ export function renderAskFormContent(container: HTMLElement, tool: ToolSnapshot)
     return;
   }
   const fields = root.createEl('dl', { cls: 'claudian-session-tool-fields' });
-  for (const component of decoded.args.components.filter(isInput)) {
-    fields.createEl('dt', { text: component.label ?? component.id });
-    const value = outcome ? outcome.values[bindingKey(component.value)] : undefined;
-    fields.createEl('dd', { text: formatValue(component, value) });
+  for (const component of decoded.args.components) {
+    const path = boundPath(component);
+    if (path === undefined) continue;
+    fields.createEl('dt', { text: typeof component.label === 'string' ? component.label : component.id });
+    fields.createEl('dd', { text: formatValue(component, outcome ? valueAt(outcome.values, path) : undefined) });
   }
 }

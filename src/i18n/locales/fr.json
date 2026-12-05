@@ -246,7 +246,6 @@
     "form": {
       "title": "Formulaire",
       "submit": "Envoyer",
-      "invalid": "Cette valeur ne correspond pas au format requis.",
       "cancelled": "Annulé"
     },
     "tools": {

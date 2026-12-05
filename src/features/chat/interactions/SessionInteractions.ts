@@ -2,10 +2,11 @@ import { Notice } from 'obsidian';
 
 import type { ProviderActionKind, ProviderApprovalInteractionRequest } from '@/core/execution';
 import type { SessionToolAskFormArgs, SessionToolAskFormResult } from '@/core/session-tools/askFormSpec';
+import { type AskFormSurface, createAskFormSurface } from '@/core/session-tools/AskFormSurface';
 import { TOOL_ASK_USER_QUESTION } from '@/core/tools/toolNames';
 import type { ApprovalDecision, AskUserAnswers, ToolCallInfo } from '@/core/types';
 import { askOptionValue, parseAskUserQuestions, validateAskUserAnswers } from '@/features/chat/interactions/askUserQuestions';
-import { type AskFormDraft, createFormDraft, InlineA2UIForm } from '@/features/chat/interactions/InlineA2UIForm';
+import { InlineA2UIForm } from '@/features/chat/interactions/InlineA2UIForm';
 import { type InlineActionPicker, type InlineAskQuestionConfig, InlineAskUserQuestion } from '@/features/chat/interactions/InlineAskUserQuestion';
 import { QuestionInteractionState } from '@/features/chat/interactions/QuestionInteractionState';
 import { setToolIcon } from '@/features/chat/rendering/tools/toolContentPrimitives';
@@ -97,10 +98,10 @@ type QuestionPrompt = InlinePromptOptions & {
   inline: InlineAskUserQuestion | null;
 };
 
-/** A form keeps its own draft and result; it shares only the pending map and its lifecycle hooks. */
+/** A form keeps its own surface (the answers so far) and result; it shares only the pending map and its lifecycle hooks. */
 type FormPrompt = FormPromptKind & {
   readonly signal?: AbortSignal;
-  readonly draft: AskFormDraft;
+  readonly surface: AskFormSurface;
   readonly resolve: (result: SessionToolAskFormResult) => void;
   readonly abort: () => void;
   inline: InlineA2UIForm | null;
@@ -228,9 +229,11 @@ export class SessionInteractions {
   askForm(interactionId: string, form: SessionToolAskFormArgs, signal?: AbortSignal): Promise<SessionToolAskFormResult> {
     if (signal?.aborted) return Promise.resolve({ status: 'cancelled' });
     if (this.pending.has(interactionId)) return Promise.reject(new Error(`Duplicate inline interaction: ${interactionId}`));
+    const surface = createAskFormSurface(form);
+    if (!surface.ok) return Promise.reject(new Error(surface.error));
     return new Promise(resolve => {
       const entry: FormPrompt = {
-        kind: 'form', form: structuredClone(form), signal, draft: createFormDraft(form), resolve,
+        kind: 'form', form: structuredClone(form), signal, surface: surface.form, resolve,
         abort: () => this.#finishForm(interactionId, entry, { status: 'cancelled' }), inline: null,
       };
       this.pending.set(interactionId, entry);
@@ -335,7 +338,7 @@ export class SessionInteractions {
     if (!parent) return;
     this.#restorePresentation = this.deps.onBeforeShow?.();
     const inline = entry.kind === 'form'
-      ? new InlineA2UIForm(parent, entry.form, entry.draft, result => this.#finishForm(id, entry, result))
+      ? new InlineA2UIForm(parent, entry.form, entry.surface, result => this.#finishForm(id, entry, result))
       : new InlineAskUserQuestion(parent, entry.input,
         result => this.#finish(id, entry, result), undefined,
         { ...entry.config, state: entry.state, ...(entry.kind === 'approval' && !entry.config?.actionPicker ? { headerEl: createApprovalHeader(parent, entry.approval) } : {}) });
@@ -378,6 +381,7 @@ export class SessionInteractions {
     entry.signal?.removeEventListener('abort', entry.abort);
     entry.inline?.disposePresentation();
     entry.inline = null;
+    entry.surface.dispose();
     this.#publish();
     this.deps.onPendingChanged?.(id, false);
     this.#syncSuppression();

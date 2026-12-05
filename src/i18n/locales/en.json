@@ -246,7 +246,6 @@
     "form": {
       "title": "Form",
       "submit": "Submit",
-      "invalid": "This value does not match the required format.",
       "cancelled": "Cancelled"
     },
     "tools": {

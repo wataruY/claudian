@@ -1,0 +1,157 @@
+import type { ComponentApi } from '@a2ui/web_core/catalog';
+import { MessageProcessor, STRICT_VALIDATION } from '@a2ui/web_core/processing';
+import { ComponentContext, GenericBinder } from '@a2ui/web_core/resolution';
+import type { SurfaceModel } from '@a2ui/web_core/state';
+
+import { isSafeRegex } from '../../../node_modules/@a2ui/web_core/src/v0_9/basic_catalog/functions/safe_regex.js';
+import { ASK_FORM_CATALOG_ID, getAskFormCatalog } from './askFormCatalog';
+import type { SessionToolAskFormArgs } from './askFormSpec';
+
+const SURFACE_ID = 'form';
+
+/** The resolved props a component's binder exposes; which ones exist depends on the component. */
+export type AskFormProps = Readonly<Record<string, unknown>>;
+
+export type AskFormSurfaceResult =
+  | { readonly ok: true; readonly form: AskFormSurface }
+  | { readonly ok: false; readonly error: string };
+
+/**
+ * One form's A2UI surface: web_core owns the components, the data model and the checks. The
+ * session keeps it for the life of the request so a re-mounted view continues from the same data.
+ */
+export class AskFormSurface {
+  constructor(
+    private readonly processor: MessageProcessor,
+    private readonly surface: SurfaceModel<ComponentApi>,
+  ) {}
+
+  /** The component's type name, or undefined when the id is unknown. */
+  componentType(id: string): string | undefined {
+    return this.surface.componentsModel.get(id)?.type;
+  }
+
+  /** Binds a component to the data model; `basePath` scopes relative paths for template children. */
+  bind(id: string, basePath = '/'): GenericBinder<AskFormProps> {
+    const type = this.componentType(id);
+    const api = type === undefined ? undefined : getAskFormCatalog().components.get(type);
+    if (!api) throw new Error(`Unknown form component "${id}".`);
+    return new GenericBinder<AskFormProps>(new ComponentContext(this.surface, id, basePath), api.schema);
+  }
+
+  /** What the form returns on submit: a copy of the data model. */
+  values(): Record<string, unknown> {
+    return structuredClone(this.surface.dataModel.get<Record<string, unknown>>('/') ?? {});
+  }
+
+  dispose(): void {
+    this.processor.dispose();
+  }
+}
+
+/** Validates the form against the supported catalog and builds its surface; errors are model-facing. */
+export function createAskFormSurface(args: SessionToolAskFormArgs): AskFormSurfaceResult {
+  const catalog = getAskFormCatalog();
+  const processor = new MessageProcessor([catalog], undefined, { validationConfig: STRICT_VALIDATION });
+  try {
+    processor.processMessages([
+      { version: 'v0.9', createSurface: { surfaceId: SURFACE_ID, catalogId: ASK_FORM_CATALOG_ID } },
+      { version: 'v0.9', updateComponents: { surfaceId: SURFACE_ID, components: args.components as never } },
+      ...(args.data ? [{ version: 'v0.9' as const, updateDataModel: { surfaceId: SURFACE_ID, path: '/', value: args.data } }] : []),
+    ]);
+    const unsupported = unsupportedUse(args);
+    if (unsupported) throw new Error(unsupported);
+    const surface = processor.getSurface(SURFACE_ID)!;
+    seedInputs(surface, args);
+    return { ok: true, form: new AskFormSurface(processor, surface) };
+  } catch (error) {
+    processor.dispose();
+    return { ok: false, error: explain(error) };
+  }
+}
+
+/** What an input component holds before the user touches it; undefined for components that are not inputs. */
+function emptyValue(component: AskFormComponent): unknown {
+  switch (component.component) {
+    case 'TextField':
+    case 'DateTimeInput': return '';
+    case 'CheckBox': return false;
+    case 'ChoicePicker': return [];
+    case 'Slider': return typeof component.min === 'number' ? component.min : 0;
+    default: return undefined;
+  }
+}
+
+type AskFormComponent = SessionToolAskFormArgs['components'][number];
+
+function bindingPath(component: AskFormComponent): string | undefined {
+  const { value } = component;
+  return typeof value === 'object' && value !== null && 'path' in value && typeof value.path === 'string'
+    ? value.path : undefined;
+}
+
+/** Rules web_core accepts but this renderer cannot honour. */
+function unsupportedUse(args: SessionToolAskFormArgs): string | undefined {
+  for (const component of args.components) {
+    const label = `Component "${component.id}" (${component.component})`;
+    if (component.validationRegexp !== undefined) {
+      return `${label}: validationRegexp is not supported; use "checks" with the regex function.`;
+    }
+    if (emptyValue(component) !== undefined) {
+      const path = bindingPath(component);
+      if (path === undefined || path === '/') {
+        return `${label}: "value" must be a binding like {"path": "/key"} below the root, so the answer reaches the data model.`;
+      }
+    }
+    const pattern = unsafeRegexPattern(component.checks);
+    if (pattern !== undefined) {
+      return `${label}: the regex check pattern ${JSON.stringify(pattern)} is invalid or unsafe (no backreferences or nested repetition).`;
+    }
+  }
+  return undefined;
+}
+
+/** The first `regex` call pattern within `value` that web_core could never evaluate, found at any depth. */
+function unsafeRegexPattern(value: unknown): string | undefined {
+  if (Array.isArray(value)) return value.map(unsafeRegexPattern).find(found => found !== undefined);
+  if (typeof value !== 'object' || value === null) return undefined;
+  const record = value as Record<string, unknown>;
+  const { args } = record;
+  if (record.call === 'regex' && typeof args === 'object' && args !== null) {
+    const { pattern } = args as { pattern?: unknown };
+    if (typeof pattern === 'string' && !isSafeRegex(pattern)) return pattern;
+  }
+  return Object.values(record).map(unsafeRegexPattern).find(found => found !== undefined);
+}
+
+/** Gives every input bound to an absolute path a value so the result holds each key even when the user leaves it alone. */
+function seedInputs(surface: SurfaceModel<ComponentApi>, args: SessionToolAskFormArgs): void {
+  for (const component of args.components) {
+    const path = bindingPath(component);
+    const empty = emptyValue(component);
+    if (!path?.startsWith('/') || empty === undefined || surface.dataModel.get(path) !== undefined) continue;
+    surface.dataModel.set(path, empty);
+  }
+}
+
+const COMPONENT_NAMES = (): string => [...getAskFormCatalog().components.keys()].join(', ');
+
+/** web_core's message, with each schema alternative's repeat of the same complaint reduced to one. */
+function explain(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const detail = /^([^]*?\)): ([^]*)$/.exec(message);
+  const unique = detail ? `${detail[1]}: ${firstPerPath(detail[2])}` : message;
+  return /^Unknown component type/.test(unique)
+    ? `${unique.replace(` in catalog '${ASK_FORM_CATALOG_ID}'`, '')} Supported components: ${COMPONENT_NAMES()}.`
+    : unique;
+}
+
+function firstPerPath(issues: string): string {
+  const seen = new Set<string>();
+  return issues.split('; ').filter((issue) => {
+    const path = issue.slice(0, issue.indexOf(':'));
+    if (seen.has(path)) return false;
+    seen.add(path);
+    return true;
+  }).join('; ');
+}
