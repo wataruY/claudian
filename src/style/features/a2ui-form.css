@@ -236,6 +236,198 @@ button.claudian-a2ui-form-button:focus-visible {
   outline-offset: 1px;
 }
 
+/* TagPicker: badges and the text input share one field; the listbox and the suggestions are flat rows below it. */
+.claudian-a2ui-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.claudian-a2ui-tags-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 3px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--input-radius);
+  background: var(--background-modifier-form-field);
+  cursor: text;
+}
+
+.claudian-a2ui-tags-box:focus-within {
+  border-color: var(--interactive-accent);
+}
+
+.claudian-a2ui-tags-box input.claudian-a2ui-tags-input {
+  flex: 1 1 6em;
+  width: auto;
+  min-width: 6em;
+  height: auto;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.claudian-a2ui-tags-box input.claudian-a2ui-tags-input:focus {
+  box-shadow: none;
+}
+
+.claudian-a2ui-tags-box:has(input[aria-invalid="true"]) {
+  border-color: var(--text-error);
+}
+
+.claudian-a2ui-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 2px 0 8px;
+  border-radius: 999px;
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.claudian-a2ui-tag[title] {
+  cursor: help;
+}
+
+.claudian-a2ui-tag-new,
+.claudian-a2ui-tag-count.is-new {
+  color: var(--text-accent);
+  font-size: calc(11 * var(--claudian-font-px));
+}
+
+button.claudian-a2ui-tag-remove {
+  height: auto;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: inherit;
+  cursor: pointer;
+}
+
+button.claudian-a2ui-tag-remove:hover {
+  color: var(--text-normal);
+}
+
+.claudian-a2ui-tags-list,
+.claudian-a2ui-tags-suggestions {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.claudian-a2ui-tags-list[hidden],
+.claudian-a2ui-tags-suggestions[hidden] {
+  display: none;
+}
+
+.claudian-a2ui-tags-list {
+  border-top: 1px solid var(--background-modifier-border);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.claudian-a2ui-tags-row,
+.claudian-a2ui-tag-suggestion {
+  display: grid;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.claudian-a2ui-tags-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.claudian-a2ui-tag-suggestion {
+  grid-template-columns: 1em minmax(0, 1fr) auto;
+}
+
+.claudian-a2ui-tags-row.is-active,
+.claudian-a2ui-tag-suggestion:hover {
+  background: var(--background-modifier-hover);
+}
+
+.claudian-a2ui-tags-row[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.claudian-a2ui-tag-suggestion.is-selected {
+  box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+
+.claudian-a2ui-tag-suggestion:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: -2px;
+}
+
+.claudian-a2ui-tag-mark {
+  color: var(--interactive-accent);
+  text-align: center;
+}
+
+.claudian-a2ui-tag-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.claudian-a2ui-tag-suggestion .claudian-a2ui-tag-name {
+  font-weight: var(--font-semibold);
+}
+
+.claudian-a2ui-tags-row mark {
+  background: transparent;
+  color: var(--text-accent);
+  font-weight: var(--font-bold);
+}
+
+.claudian-a2ui-tags-row.is-create {
+  color: var(--text-accent);
+}
+
+.claudian-a2ui-tag-recommended {
+  margin-inline-start: 6px;
+  color: var(--interactive-accent);
+  font-size: calc(11 * var(--claudian-font-px));
+  font-weight: normal;
+}
+
+.claudian-a2ui-tag-count {
+  color: var(--text-muted);
+  font-size: calc(11 * var(--claudian-font-px));
+}
+
+.claudian-a2ui-tag-reason {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: calc(12 * var(--claudian-font-px));
+  overflow-wrap: anywhere;
+}
+
+.claudian-a2ui-tag-suggestion .claudian-a2ui-tag-reason {
+  grid-column: 2 / -1;
+}
+
+.claudian-a2ui-tags-note {
+  color: var(--text-muted);
+  font-size: calc(12 * var(--claudian-font-px));
+}
+
+.claudian-a2ui-tags-note:empty {
+  display: none;
+}
+
 .claudian-a2ui-slider {
   display: flex;
   align-items: center;

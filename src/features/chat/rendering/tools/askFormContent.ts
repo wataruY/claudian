@@ -56,6 +56,9 @@ function boundPath(component: AskFormComponent): string | undefined {
 function formatValue(component: AskFormComponent, value: unknown): string {
   if (component.component === 'CheckBox') return value === true ? '✓' : '✗';
   if (component.component === 'TextField' && component.variant === 'obscured') return value ? '••••' : '';
+  if (component.component === 'TagPicker' && Array.isArray(value)) {
+    return value.filter((tag): tag is string => typeof tag === 'string').map(tag => `#${tag}`).join(' ');
+  }
   if (component.component === 'ChoicePicker' && Array.isArray(value)) {
     const options = Array.isArray(component.options) ? component.options as { label?: unknown; value?: unknown }[] : [];
     return value.map(item => String(options.find(option => option.value === item)?.label ?? item)).join(', ');

@@ -46,7 +46,8 @@ export function rankTags(query: string, candidates: readonly TagCandidate[], lim
   for (const candidate of candidates) {
     const found = fuzzyMatch(query, candidate.value);
     if (!found) continue;
-    const boost = (candidate.recommended ? 2 : 0) + (candidate.suggested ? 1 : 0) + Math.log2(candidate.count + 1) / 2;
+    const exact = tagKey(candidate.value) === tagKey(query) ? 100 : 0;
+    const boost = exact + (candidate.recommended ? 2 : 0) + (candidate.suggested ? 1 : 0) + Math.log2(candidate.count + 1) / 2;
     matches.push({ candidate, positions: found.positions, score: found.score + boost });
   }
   return matches.sort((a, b) => b.score - a.score).slice(0, limit);

@@ -2,6 +2,7 @@ import type { GenericBinder } from '@a2ui/web_core/resolution';
 
 import type { SessionToolAskFormArgs, SessionToolAskFormResult } from '@/core/session-tools/askFormSpec';
 import type { AskFormProps, AskFormSurface } from '@/core/session-tools/AskFormSurface';
+import { TagPicker, type TagSuggestion } from '@/features/chat/interactions/TagPicker';
 import { t } from '@/i18n/i18n';
 
 const DEFAULT_SLIDER_MIN = 0;
@@ -206,6 +207,7 @@ export class InlineA2UIForm {
       case 'TextField': return this.#renderTextField(parentEl, binder, id);
       case 'CheckBox': return this.#renderCheckBox(parentEl, binder);
       case 'ChoicePicker': return this.#renderChoicePicker(parentEl, binder, id);
+      case 'TagPicker': return this.#renderTagPicker(parentEl, binder, id);
       case 'Slider': return this.#renderSlider(parentEl, binder, id);
       case 'DateTimeInput': return this.#renderDateTime(parentEl, binder, id);
     }
@@ -336,6 +338,24 @@ export class InlineA2UIForm {
         else el.checked = selected.has(value);
         cardEl?.classList.toggle('is-selected', selected.has(value));
       }
+    });
+  }
+
+  #renderTagPicker(parentEl: HTMLElement, binder: Binder, componentId: string): void {
+    const { fieldEl, id, labelEl } = this.#fieldEl(parentEl);
+    const { suggestions, allowNew, max } = binder.snapshot;
+    const picker = new TagPicker(fieldEl, {
+      id,
+      suggestions: Array.isArray(suggestions) ? suggestions as TagSuggestion[] : [],
+      vaultTags: this.host?.vaultTags() ?? new Map(),
+      allowNew: allowNew !== false,
+      max: typeof max === 'number' ? max : undefined,
+      onChange: tags => write(binder.snapshot, tags),
+    });
+    picker.inputEl.setAttribute('aria-describedby', `${id}-error`);
+    this.#watchField(binder, picker.inputEl, this.#errorsEl(fieldEl, id), (props) => {
+      this.#setLabel(labelEl, picker.inputEl, props.label, componentId);
+      picker.setValue(asStrings(props.value));
     });
   }
 
