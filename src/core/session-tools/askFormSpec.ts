@@ -44,6 +44,8 @@ export function decodeAskFormArgs(record: Record<string, unknown>): AskFormDecod
   }
   const malformed = components.findIndex(item => typeof item !== 'object' || item === null || Array.isArray(item));
   if (malformed >= 0) return fail(`components[${malformed}] must be an object.`);
+  const untyped = (components as Record<string, unknown>[]).findIndex(item => typeof item.component !== 'string');
+  if (untyped >= 0) return fail(missingComponent(untyped, components[untyped] as Record<string, unknown>));
   const data = record.data ?? undefined;
   if (data !== undefined && (typeof data !== 'object' || data === null || Array.isArray(data))) {
     return fail('"data" must be an object of initial values.');
@@ -58,6 +60,16 @@ export function decodeAskFormArgs(record: Record<string, unknown>): AskFormDecod
   if (!surface.ok) return fail(surface.error);
   surface.form.dispose();
   return { ok: true, args };
+}
+
+/**
+ * web_core reports a missing type as "without a type", which agents read as a `type` key and retry
+ * with the wrong field; this names the key and the components it may hold.
+ */
+function missingComponent(index: number, item: Record<string, unknown>): string {
+  const name = typeof item.id === 'string' ? `components[${index}] (id "${item.id}")` : `components[${index}]`;
+  const misplaced = typeof item.type === 'string' ? ` It has "type": "${item.type}"; the key is "component", not "type".` : '';
+  return `${name} has no "component" key. Every component needs "component" set to its kind, e.g. {"id": "q1", "component": "ChoicePicker", ...}.${misplaced}`;
 }
 
 function fail(error: string): { readonly ok: false; readonly error: string } {

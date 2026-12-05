@@ -74,6 +74,15 @@ describe('claudian_ask_user_form decoding', () => {
     ]))).toMatch(pattern);
   });
 
+  it('names the missing "component" key instead of web_core\'s "without a type"', () => {
+    const error = errorOf(withComponents([
+      { id: 'root', component: 'Column', children: ['q1'] },
+      { id: 'q1', type: 'ChoicePicker', label: 'Pick', value: { path: '/p' }, options: [{ label: 'A', value: 'a' }] },
+    ]));
+    expect(error).toMatch(/components\[1\] \(id "q1"\) has no "component" key/);
+    expect(error).toMatch(/the key is "component", not "type"/);
+  });
+
   describe('Explained', () => {
     const explained = (extra: Record<string, unknown> = {}) => withComponents([
       { id: 'root', component: 'Explained', child: 'pick', description: 'Look at ![[shot.png]]', ...extra },
