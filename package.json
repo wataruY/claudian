@@ -60,6 +60,7 @@
     "vitest": "^5.0.5"
   },
   "dependencies": {
+    "@a2ui/web_core": "0.17.0",
     "@anthropic-ai/claude-agent-sdk": "0.3.322",
     "@codemirror/commands": "6.10.0",
     "@codemirror/state": "6.5.0",

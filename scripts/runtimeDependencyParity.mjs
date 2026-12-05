@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const bundleCriticalRuntimeDependencies = Object.freeze([
+  '@a2ui/web_core',
   '@anthropic-ai/claude-agent-sdk',
 ]);
 

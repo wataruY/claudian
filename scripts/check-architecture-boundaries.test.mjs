@@ -785,16 +785,19 @@ test('performance policy enforces the main bundle budget and reports health delt
 
 test('bundle-critical runtime dependencies require exact manifest and lock agreement', () => {
   assert.deepEqual(bundleCriticalRuntimeDependencies, [
+    '@a2ui/web_core',
     '@anthropic-ai/claude-agent-sdk',
   ]);
   const packageJson = {
     dependencies: {
+      '@a2ui/web_core': '0.17.0',
       '@anthropic-ai/claude-agent-sdk': '0.3.226',
     },
   };
   const packageLock = {
     packages: {
       '': { dependencies: { ...packageJson.dependencies } },
+      'node_modules/@a2ui/web_core': { version: '0.17.0' },
       'node_modules/@anthropic-ai/claude-agent-sdk': { version: '0.3.226' },
     },
   };
@@ -803,6 +806,7 @@ test('bundle-critical runtime dependencies require exact manifest and lock agree
       '': { dependencies: { ...packageJson.dependencies } },
     },
     packages: {
+      '@a2ui/web_core': ['@a2ui/web_core@0.17.0'],
       '@anthropic-ai/claude-agent-sdk': ['@anthropic-ai/claude-agent-sdk@0.3.226'],
     },
   };
