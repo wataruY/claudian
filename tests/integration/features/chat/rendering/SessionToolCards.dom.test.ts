@@ -260,3 +260,44 @@ it('shows how a send was delivered, and names an interrupt without a message as 
     expect(within(cards[3]).queryByText(/Steer|Interrupt|Mode/)).toBeNull();
   } finally { h.renderer.dispose(); }
 });
+
+describe('claudian_ask_user_form transcript', () => {
+  const input = {
+    title: 'Deploy options',
+    components: [
+      { id: 'root', component: 'Column', children: ['env', 'secret', 'ok'] },
+      { id: 'env', component: 'ChoicePicker', label: 'Environment', value: { path: '/env' },
+        options: [{ label: 'Staging', value: 'staging' }, { label: 'Prod', value: 'prod' }] },
+      { id: 'secret', component: 'TextField', label: 'Token', variant: 'obscured', value: { path: '/token' } },
+      { id: 'ok', component: 'CheckBox', label: 'Notify', value: { path: '/ok' } },
+    ],
+  };
+
+  it('shows what was asked with the submitted values, never an obscured one', () => {
+    const h = setup();
+    try {
+      h.renderer.renderMessages([assistant([{
+        id: 'form', name: 'claudian_ask_user_form', input, status: 'completed',
+        result: JSON.stringify({ status: 'submitted', values: { env: ['prod'], token: 'hunter2', ok: true } }),
+      }])], () => '');
+      const card = expand(h.messagesEl, /Ask user \(form\): Deploy options/);
+
+      expect(within(card).getByText('Environment').nextElementSibling?.textContent).toBe('Prod');
+      expect(within(card).getByText('Notify').nextElementSibling?.textContent).toBe('✓');
+      expect(card.textContent).not.toContain('hunter2');
+    } finally { h.renderer.dispose(); }
+  });
+
+  it('shows a cancelled form as cancelled', () => {
+    const h = setup();
+    try {
+      h.renderer.renderMessages([assistant([{
+        id: 'form', name: 'claudian_ask_user_form', input, status: 'completed', result: JSON.stringify({ status: 'cancelled' }),
+      }])], () => '');
+      const card = expand(h.messagesEl, /Ask user \(form\)/);
+
+      expect(within(card).getByText('Cancelled')).toBeTruthy();
+      expect(within(card).queryByText('Environment')).toBeNull();
+    } finally { h.renderer.dispose(); }
+  });
+});

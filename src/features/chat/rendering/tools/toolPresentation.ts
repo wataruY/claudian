@@ -5,6 +5,7 @@ import {
   TOOL_ASK_USER_QUESTION,
   TOOL_BASH,
   TOOL_BASH_OUTPUT,
+  TOOL_CLAUDIAN_ASK_USER_FORM,
   TOOL_CLAUDIAN_LIST_DESTINATIONS,
   TOOL_CLAUDIAN_READ_SESSION,
   TOOL_CLAUDIAN_SEND_MESSAGE,
@@ -39,6 +40,7 @@ import {
 } from '@/core/tools/toolNames';
 import type { ToolCallInfo } from '@/core/types';
 import { getApplyPatchSummary, renderApplyPatchExpanded, setApplyPatchStatus } from '@/features/chat/rendering/tools/applyPatchContent';
+import { getAskFormSummary, renderAskFormContent } from '@/features/chat/rendering/tools/askFormContent';
 import { renderAskUserQuestionContent } from '@/features/chat/rendering/tools/askUserQuestionContent';
 import { getScriptLanguage, getScriptSummary, renderScriptContent } from '@/features/chat/rendering/tools/scriptContent';
 import {
@@ -274,6 +276,12 @@ const TOOL_PRESENTATIONS: ReadonlyMap<string, ToolPresentation> = new Map<string
   [TOOL_CLAUDIAN_READ_SESSION, {
     name: () => t('chat.tools.readSession'),
     body: renderReadSessionContent,
+    handlesMissingResult: true,
+  }],
+  [TOOL_CLAUDIAN_ASK_USER_FORM, {
+    name: () => t('chat.tools.askForm'),
+    summary: input => truncateText(getAskFormSummary(input), 60),
+    body: renderAskFormContent,
     handlesMissingResult: true,
   }],
   [TOOL_SEND_MESSAGE, { ...AGENT_LIFECYCLE, name: () => t('chat.tools.messageAgent'), summary: agentTargetMessageSummary }],
