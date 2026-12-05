@@ -74,10 +74,18 @@
   overflow-wrap: anywhere;
 }
 
+/* Obsidian's own embed cap (4000px) is taller than the whole form; a large note scrolls inside a short window instead. */
+.claudian-a2ui-explained-description,
+.claudian-a2ui-option-description {
+  --embed-max-height: min(30vh, 320px);
+}
+
 .claudian-a2ui-explained-description :is(img, video, canvas),
 .claudian-a2ui-option-description :is(img, video, canvas) {
   max-width: 100%;
+  max-height: min(30vh, 320px);
   height: auto;
+  object-fit: contain;
 }
 
 .claudian-a2ui-explained-description > :first-child,
