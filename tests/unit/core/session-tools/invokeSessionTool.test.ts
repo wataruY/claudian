@@ -8,6 +8,8 @@ import type {
   SessionToolReadSessionResult,
   SessionToolSendMessageArgs,
   SessionToolSendMessageResult,
+  SessionToolAskFormArgs,
+  SessionToolAskFormResult,
 } from '@/core/session-tools/sessionToolSpecs';
 
 function createPort() {
@@ -22,6 +24,9 @@ function createPort() {
       sessionId: 'conv-2', title: 'Review', provider: 'codex', status: 'idle',
       content: '# Review', fromTurn: 0, toTurn: 0, totalTurns: 0,
     })),
+    askForm: vi.fn<(...args: [SessionToolAskFormArgs, AbortSignal]) => Promise<SessionToolAskFormResult>>(
+      async () => ({ status: 'submitted', values: { ok: true } }),
+    ),
   };
   return port satisfies ProviderSessionToolPort;
 }
@@ -56,6 +61,26 @@ describe('invokeSessionTool', () => {
 
     expect(result).toEqual({ isError: false, text: JSON.stringify({ sessionId: 'conv-2', title: 'Review', provider: 'codex', status: 'queued' }) });
     expect(port.send).toHaveBeenCalledWith({ sessionId: 'conv-2', text: 'Hi' }, signal);
+  });
+
+  it('returns the user\'s form values as JSON and passes the decoded form with the run signal', async () => {
+    const port = createPort();
+    const signal = new AbortController().signal;
+    const args = { components: [{ id: 'root', component: 'CheckBox', label: 'Proceed', value: { path: '/ok' } }] };
+
+    const result = await invokeSessionTool('claudian_ask_user_form', args, { port, toolPolicy: allowed, signal });
+
+    expect(result).toEqual({ isError: false, text: JSON.stringify({ status: 'submitted', values: { ok: true } }) });
+    expect(port.askForm).toHaveBeenCalledWith(args, signal);
+  });
+
+  it('reports an invalid form to the model without asking the user', async () => {
+    const port = createPort();
+    const result = await invokeSessionTool('claudian_ask_user_form', { components: [] }, {
+      port, toolPolicy: allowed, signal: new AbortController().signal,
+    });
+    expect(result.isError).toBe(true);
+    expect(port.askForm).not.toHaveBeenCalled();
   });
 
   it.each<[string, ProviderToolPolicy | undefined, boolean]>([

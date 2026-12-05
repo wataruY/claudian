@@ -272,7 +272,7 @@ describe('Codex shared runtime', () => {
     const process = await waitForRequest('turn/start');
     const specs = process.requests.find(call => call.method === 'thread/start')!.params.dynamicTools ?? [];
     expect(specs.filter((spec) => spec.namespace === 'claudian_sessions').map((spec) => spec.name))
-      .toEqual(ported ? ['claudian_list_destinations', 'claudian_send_message', 'claudian_read_session'] : []);
+      .toEqual(ported ? ['claudian_list_destinations', 'claudian_send_message', 'claudian_read_session', 'claudian_ask_user_form'] : []);
     expect(specs.every((spec) => !('type' in spec))).toBe(true);
     expect(await sessionToolCall(process, 'thread-1')).toMatchObject({ result: { success: ported } });
     expect(port.list.mock.calls).toHaveLength(ported ? 1 : 0);
