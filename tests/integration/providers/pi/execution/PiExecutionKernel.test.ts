@@ -189,6 +189,7 @@ describe('Pi session tools through the generated extension', () => {
       { name: 'claudian_list_destinations', parameters: { type: 'object', properties: {} } },
       { name: 'claudian_send_message', parameters: { properties: expect.objectContaining({ text: expect.anything(), mode: expect.anything() }) } },
       { name: 'claudian_read_session', parameters: { required: ['sessionId'] } },
+      { name: 'claudian_ask_user_form', parameters: { required: ['components'] } },
     ] });
     const { drained } = await openRun();
     expect(await kernel.request('fixture_tool', { name: 'claudian_list_destinations', toolCallId: 'list', args: {} }))

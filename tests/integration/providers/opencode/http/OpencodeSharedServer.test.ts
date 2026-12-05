@@ -387,6 +387,7 @@ it('loads a module plugin folder once per shared server and forwards the native 
       { name: 'claudian_list_destinations', options: { codemode: false } },
       { name: 'claudian_send_message', options: { codemode: false } },
       { name: 'claudian_read_session', options: { codemode: false } },
+      { name: 'claudian_ask_user_form', options: { codemode: false } },
     ], result: { output: '{"sessions":[{"sessionId":"target"}]}' } });
     expect(list).toHaveBeenCalledTimes(1);
     expect((await call('unknown')).data.isError).toBe(true);
