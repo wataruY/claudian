@@ -288,19 +288,21 @@ export class AntigravityNativeProcess {
   }
 
   /** Exercise the actual MCP route supplied by the client after resume. */
-  async callMCP(sessionId: string, name: string, args: Record<string, unknown>): Promise<unknown> {
+  /** `signal` aborts the HTTP request, as agy does when it stops waiting for a call. */
+  async callMCP(sessionId: string, name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
     const server = this.readyMCPServers.get(sessionId)?.find(server => server.name === 'claudian_sessions');
     if (!server) throw new Error('MCP unavailable before resume');
-    return this.#requestMCP(server, 'tools/call', { name, arguments: args });
+    return this.#requestMCP(server, 'tools/call', { name, arguments: args }, signal);
   }
 
-  async #requestMCP(server: ACPMCPServer, method: string, params: Record<string, unknown>): Promise<unknown> {
+  async #requestMCP(server: ACPMCPServer, method: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
     if (!('url' in server)) throw new Error('The native fake only models HTTP MCP servers.');
     const response = await fetch(server.url, {
       method: 'POST',
       headers: { ...Object.fromEntries((server.headers ?? []).map(header => [header.name, header.value])),
         'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      signal,
     });
     return response.json();
   }

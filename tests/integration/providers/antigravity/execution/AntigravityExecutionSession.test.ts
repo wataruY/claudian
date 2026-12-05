@@ -237,6 +237,29 @@ describe('AntigravityExecutionSession', () => {
     await collect(run.events);
   });
 
+  it('hands a form agy stopped waiting for its cancellation apart from the turn', async () => {
+    const askForm = vi.fn((_args: unknown, _signal: AbortSignal, nativeCancel?: AbortSignal) => new Promise<never>((_, reject) => {
+      nativeCancel?.addEventListener('abort', () => reject(new Error('detached')), { once: true });
+    }));
+    const session = await createSession({ sessionTools: { list: vi.fn(), read: vi.fn(), askForm, send: vi.fn() } });
+    const run = session.execute(request('ask me'));
+    const peer = await firstPeer();
+    await peer.waitForPrompts(1);
+    const gaveUp = new AbortController();
+    const call = peer.callMCP('session-new', 'claudian_ask_user_form', {
+      components: [{ id: 'root', component: 'CheckBox', label: 'Proceed', value: { path: '/ok' } }],
+    }, gaveUp.signal).catch(() => undefined);
+    await vi.waitFor(() => expect(askForm).toHaveBeenCalledTimes(1));
+    const [, turnSignal, nativeCancel] = askForm.mock.calls[0];
+    expect(nativeCancel?.aborted).toBe(false);
+    gaveUp.abort();
+    await call;
+    await vi.waitFor(() => expect(nativeCancel?.aborted).toBe(true));
+    expect(turnSignal.aborted).toBe(true);
+    peer.finishPrompt();
+    await collect(run.events);
+  });
+
   it('applies configuration from the immediate resume rather than stale session/new options', async () => {
     const session = await createSession({}, peer => {
       peer.resumeGate = () => {

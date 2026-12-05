@@ -677,6 +677,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
         port: this.config.sessionTools,
         signal: owner ? AbortSignal.any([owner.signal, call.signal]) : AbortSignal.abort(),
         toolPolicy: owner?.toolPolicy,
+        nativeCancel: call.signal,
       });
       return background ? background.holdForRequest(result) : result;
     }).then(route => {
