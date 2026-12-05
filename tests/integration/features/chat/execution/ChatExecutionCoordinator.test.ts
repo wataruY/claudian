@@ -29,6 +29,7 @@ describe('ChatExecutionCoordinator', () => {
           return { sessionId: 'recipient', title: 'Review', provider: 'codex', status: 'queued' };
         },
         read: vi.fn(),
+        askForm: vi.fn(),
       };
       const binding = { port, dispose: vi.fn(() => controller.abort(new Error('Binding revoked'))) };
       bindings.push(binding);

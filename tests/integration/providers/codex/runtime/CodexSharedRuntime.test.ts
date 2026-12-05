@@ -266,7 +266,7 @@ describe('Codex shared runtime', () => {
 
   it.each([true, false])('registers session specs and their version only with a port (%s)', async ported => {
     mockNative.autoReconcile = true;
-    const port = { list: vi.fn(async () => ({ sessions: [] })), send: vi.fn(), read: vi.fn() };
+    const port = { list: vi.fn(async () => ({ sessions: [] })), send: vi.fn(), read: vi.fn(), askForm: vi.fn() };
     const session = createBackend(plugin, createRuntime()).createSession({ ...config, ...(ported ? { sessionTools: port } : {}) });
     const output = collect(session.execute(request).events);
     const process = await waitForRequest('turn/start');
@@ -286,7 +286,7 @@ describe('Codex shared runtime', () => {
   it.each([undefined, 1])('resumes a version %s thread without attempting to replace its fixed specs', async sessionToolVersion => {
     mockNative.autoReconcile = true;
     const session = createBackend(plugin, createRuntime()).createSession({ ...config,
-      sessionTools: { list: async () => ({ sessions: [] }), send: vi.fn(), read: vi.fn() },
+      sessionTools: { list: async () => ({ sessions: [] }), send: vi.fn(), read: vi.fn(), askForm: vi.fn() },
       resumeSeed: { providerSessionId: 'existing', providerState: { threadId: 'existing', sessionToolVersion } },
     });
     const output = collect(session.execute(request).events);
@@ -304,7 +304,7 @@ describe('Codex shared runtime', () => {
     { kind: 'read-only' }, { kind: 'passive' },
   ])('denies session calls under $kind on fresh and resumed tool-bearing threads', async toolPolicy => {
     mockNative.autoReconcile = true;
-    const port = { list: vi.fn(async () => ({ sessions: [] })), send: vi.fn(), read: vi.fn() };
+    const port = { list: vi.fn(async () => ({ sessions: [] })), send: vi.fn(), read: vi.fn(), askForm: vi.fn() };
     const backend = createBackend(plugin, createRuntime());
     for (const resume of [false, true]) {
       const session = backend.createSession({ ...config, sessionTools: port, ...(resume ? {
@@ -358,7 +358,7 @@ describe('Codex shared runtime', () => {
       runSignal.throwIfAborted();
       admitted.push(args.text!);
       return { sessionId: 'recipient', title: 'Review', provider: 'codex', status: 'started' };
-    }, read: vi.fn() };
+    }, read: vi.fn(), askForm: vi.fn() };
     const session = createBackend(plugin, createRuntime()).createSession({ ...config, sessionTools: port });
     const run = session.execute(request);
     const output = collect(run.events);
@@ -385,7 +385,7 @@ describe('Codex shared runtime', () => {
       signal = runSignal;
       admitted.push(args.text!);
       return { sessionId: 'recipient', title: 'Review', provider: 'codex', status: 'started' };
-    }, read: vi.fn() };
+    }, read: vi.fn(), askForm: vi.fn() };
     const session = createBackend(plugin, createRuntime()).createSession({ ...config, sessionTools: port });
     const run = session.execute(request);
     const output = collect(run.events);
@@ -409,7 +409,7 @@ describe('Codex shared runtime', () => {
   it.each(['recovered completion', 'terminal error', 'exhausted recovery'])('rejects old calls after %s while the next start is unacknowledged', async terminal => {
     vi.useFakeTimers();
     mockNative.autoReconcile = true;
-    const port = { list: vi.fn(async () => ({ sessions: [] })), send: vi.fn(), read: vi.fn() };
+    const port = { list: vi.fn(async () => ({ sessions: [] })), send: vi.fn(), read: vi.fn(), askForm: vi.fn() };
     const session = createBackend(plugin, createRuntime()).createSession({ ...config, sessionTools: port });
     try {
       const output = collect(session.execute(request).events);
@@ -450,7 +450,7 @@ describe('Codex shared runtime', () => {
 
   it('rejects an old native call after the thread is reattached to a new session', async () => {
     mockNative.autoReconcile = true;
-    const port = { list: vi.fn(async () => ({ sessions: [] })), send: vi.fn(), read: vi.fn() };
+    const port = { list: vi.fn(async () => ({ sessions: [] })), send: vi.fn(), read: vi.fn(), askForm: vi.fn() };
     const backend = createBackend(plugin, createRuntime());
     const first = backend.createSession({ ...config, sessionTools: port });
     const output = collect(first.execute(request).events);

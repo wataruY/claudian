@@ -91,7 +91,7 @@ describe('Claude session tools', () => {
     await drain(unbound.execute(request()).events);
     expect(sdk.getLastOptions()?.mcpServers).toBeUndefined();
     await unbound.dispose();
-    const bound = await session({ list: async () => ({ sessions: [] }), send: vi.fn(), read: vi.fn() }, lifecycle);
+    const bound = await session({ list: async () => ({ sessions: [] }), send: vi.fn(), read: vi.fn(), askForm: vi.fn() }, lifecycle);
     try {
       await drain(bound.execute(request()).events);
       const first = sdk.getLastOptions()?.mcpServers?.claudian_sessions;
@@ -116,7 +116,7 @@ describe('Claude session tools', () => {
     const end = deferred<unknown>();
     sdk.setMockMessages([tool('call'), end.promise], { appendResult: false });
     const list = vi.fn(async () => ({ sessions: [] }));
-    const bound = await session({ list, send: vi.fn(), read: vi.fn() });
+    const bound = await session({ list, send: vi.fn(), read: vi.fn(), askForm: vi.fn() });
     const run = bound.execute(request(policy));
     const outputs: unknown[] = [];
     const consume = (async () => { for await (const event of run.events) outputs.push(event); })();
@@ -141,7 +141,7 @@ describe('Claude session tools', () => {
     const end = deferred<unknown>();
     sdk.setMockMessages([start.promise, end.promise], { appendResult: false });
     const list = vi.fn(async () => ({ sessions: [] }));
-    const bound = await session({ list, send: vi.fn(), read: vi.fn() });
+    const bound = await session({ list, send: vi.fn(), read: vi.fn(), askForm: vi.fn() });
     const consume = drain(bound.execute(request()).events);
     let client: Client | undefined;
     try {
@@ -172,7 +172,7 @@ describe('Claude session tools', () => {
         signal.addEventListener('abort', () => reject(new Error('Cancelled')), { once: true });
       });
     });
-    const bound = await session({ list: vi.fn(), send, read: vi.fn() });
+    const bound = await session({ list: vi.fn(), send, read: vi.fn(), askForm: vi.fn() });
     const outputs: unknown[] = [];
     const run = bound.execute(request());
     const consume = (async () => { for await (const event of run.events) outputs.push(event); })();
@@ -208,7 +208,7 @@ describe('Claude session tools', () => {
         signal.addEventListener('abort', () => reject(new Error('Cancelled')), { once: true });
       });
     });
-    const bound = await session({ list, send: vi.fn(), read: vi.fn() });
+    const bound = await session({ list, send: vi.fn(), read: vi.fn(), askForm: vi.fn() });
     const run = bound.execute(request());
     const outputs: unknown[] = [];
     const consume = (async () => { for await (const event of run.events) outputs.push(event); })();

@@ -214,7 +214,7 @@ describe('AntigravityExecutionSession', () => {
     const entered = deferred<void>();
     const release = deferred<void>();
     const list = vi.fn(async () => ({ sessions: [] }));
-    const session = await createSession({ sessionTools: { list, read: vi.fn(), send: vi.fn() } }, peer => {
+    const session = await createSession({ sessionTools: { list, read: vi.fn(), askForm: vi.fn(), send: vi.fn() } }, peer => {
       peer.resumeGate = async () => {
         entered.resolve();
         await release.promise;
@@ -270,7 +270,7 @@ describe('AntigravityExecutionSession', () => {
     const list = vi.fn(async () => ({ sessions: [] }));
     const restored = await createSession({
       resumeSeed: { providerSessionId: 'session-new', providerState: first.getSnapshot().providerState },
-      sessionTools: { list, read: vi.fn(), send: vi.fn() },
+      sessionTools: { list, read: vi.fn(), askForm: vi.fn(), send: vi.fn() },
     });
     const run = restored.execute(request());
     const peer = await spawnedProcess(2);
@@ -1383,7 +1383,7 @@ describe('AntigravityExecutionSession', () => {
 
   it('runs a session tool agy calls in its background turn', async () => {
     const list = vi.fn(async () => ({ sessions: [] }));
-    const session = await createSession({ sessionTools: { list, read: vi.fn(), send: vi.fn() } });
+    const session = await createSession({ sessionTools: { list, read: vi.fn(), askForm: vi.fn(), send: vi.fn() } });
     const run = session.execute(request('Start the build'));
     const peer = await firstPeer();
     await peer.waitForPrompts(1);
@@ -1744,7 +1744,7 @@ describe.skipIf(path.sep === '\\')('Antigravity WSL installations', () => {
   }
 
   it('runs agy in the distro with the Linux vault, a stdio session-tool relay and host tool paths', async () => {
-    const sessionTools = { list: vi.fn(async () => ({ sessions: [] })), read: vi.fn(), send: vi.fn() };
+    const sessionTools = { list: vi.fn(async () => ({ sessions: [] })), read: vi.fn(), askForm: vi.fn(), send: vi.fn() };
     const { launches, session } = await createWSLSession({ sessionTools });
     const run = session.execute(request('Edit notes'));
     const peer = await firstPeer();

@@ -21,10 +21,10 @@ function decode(args: unknown) {
   return decodeSessionToolCall(TOOL, args);
 }
 
-function expectError(args: unknown, pattern: RegExp) {
+/** The model-facing error for arguments the decoder must reject; empty when it accepted them. */
+function errorOf(args: unknown): string {
   const result = decode(args);
-  expect(result.ok).toBe(false);
-  if (!result.ok) expect(result.error).toMatch(pattern);
+  return result.ok ? '' : result.error;
 }
 
 function withComponents(components: unknown[], extra: Record<string, unknown> = {}) {
@@ -63,75 +63,75 @@ describe('claudian_ask_user_form decoding', () => {
     ['unknown component', { id: 'x', component: 'Button', text: 'hi' }, /unknown component "Button"/i],
     ['unknown prop', { id: 'x', component: 'Text', text: 'hi', color: 'red' }, /unknown (prop|property).*"color"/i],
   ])('rejects %s', (_label, extra, pattern) => {
-    expectError(withComponents([
+    expect(errorOf(withComponents([
       { id: 'root', component: 'Column', children: ['x', 'c'] },
       extra,
       { id: 'c', component: 'CheckBox', label: 'C', value: { path: '/c' } },
-    ]), pattern);
+    ]))).toMatch(pattern);
   });
 
   it('rejects duplicate ids', () => {
-    expectError(withComponents([
+    expect(errorOf(withComponents([
       { id: 'root', component: 'Column', children: ['c'] },
       { id: 'c', component: 'CheckBox', label: 'C', value: { path: '/c' } },
       { id: 'c', component: 'Text', text: 'again' },
-    ]), /duplicate id "c"/i);
+    ]))).toMatch(/duplicate id "c"/i);
   });
 
   it('requires exactly one root', () => {
-    expectError(withComponents([
+    expect(errorOf(withComponents([
       { id: 'a', component: 'CheckBox', label: 'C', value: { path: '/c' } },
-    ]), /"root"/);
+    ]))).toMatch(/"root"/);
   });
 
   it('rejects a child reference that does not resolve', () => {
-    expectError(withComponents([
+    expect(errorOf(withComponents([
       { id: 'root', component: 'Column', children: ['missing'] },
-    ]), /"missing"/);
+    ]))).toMatch(/"missing"/);
   });
 
   it('rejects cycles', () => {
-    expectError(withComponents([
+    expect(errorOf(withComponents([
       { id: 'root', component: 'Column', children: ['a'] },
       { id: 'a', component: 'Card', child: 'root' },
-    ]), /cycle/i);
+    ]))).toMatch(/cycle/i);
   });
 
   it('rejects components not reachable from root', () => {
-    expectError(withComponents([
+    expect(errorOf(withComponents([
       { id: 'root', component: 'Column', children: ['c'] },
       { id: 'c', component: 'CheckBox', label: 'C', value: { path: '/c' } },
       { id: 'orphan', component: 'Text', text: 'lost' },
-    ]), /"orphan".*reachable/i);
+    ]))).toMatch(/"orphan".*reachable/i);
   });
 
   it('rejects more than 60 components', () => {
     const items = Array.from({ length: 60 }, (_, index) => ({ id: `t${index}`, component: 'Text', text: 'x' }));
-    expectError(withComponents([
+    expect(errorOf(withComponents([
       { id: 'root', component: 'Column', children: [...items.map(item => item.id), 'c'] },
       ...items,
       { id: 'c', component: 'CheckBox', label: 'C', value: { path: '/c' } },
-    ]), /at most 60/i);
+    ]))).toMatch(/at most 60/i);
   });
 
   it('requires at least one input component', () => {
-    expectError(withComponents([
+    expect(errorOf(withComponents([
       { id: 'root', component: 'Text', text: 'nothing to answer' },
-    ]), /input component/i);
+    ]))).toMatch(/input component/i);
   });
 
   it.each(['/a/b', 'a', '/', '/a b', '/a.b'])('rejects binding path %s', (path) => {
-    expectError(withComponents([
+    expect(errorOf(withComponents([
       { id: 'root', component: 'CheckBox', label: 'C', value: { path } },
-    ]), /binding path/i);
+    ]))).toMatch(/binding path/i);
   });
 
   it('rejects a path bound by two inputs', () => {
-    expectError(withComponents([
+    expect(errorOf(withComponents([
       { id: 'root', component: 'Column', children: ['a', 'b'] },
       { id: 'a', component: 'CheckBox', label: 'A', value: { path: '/x' } },
       { id: 'b', component: 'CheckBox', label: 'B', value: { path: '/x' } },
-    ]), /"\/x".*(more than one|bound)/i);
+    ]))).toMatch(/"\/x".*(more than one|bound)/i);
   });
 
   it.each([
@@ -141,18 +141,18 @@ describe('claudian_ask_user_form decoding', () => {
     ['Slider', { component: 'Slider', max: 10, value: { path: '/k' } }, '3'],
     ['ChoicePicker', { component: 'ChoicePicker', options: [{ label: 'A', value: 'a' }], value: { path: '/k' } }, 'a'],
   ])('rejects data of the wrong type for %s', (_name, component, wrong) => {
-    expectError({ components: [{ id: 'root', ...component }], data: { k: wrong } }, /data.*"k"/i);
+    expect(errorOf({ components: [{ id: 'root', ...component }], data: { k: wrong } })).toMatch(/data.*"k"/i);
   });
 
   it('rejects a validationRegexp that does not compile', () => {
-    expectError(withComponents([
+    expect(errorOf(withComponents([
       { id: 'root', component: 'TextField', label: 'T', value: { path: '/t' }, validationRegexp: '(' },
-    ]), /validationRegexp/);
+    ]))).toMatch(/validationRegexp/);
   });
 
   it('rejects non-object arguments and a missing component list', () => {
-    expectError({}, /components/);
-    expectError({ components: 'nope' }, /components/);
-    expectError({ components: [], extra: 1 }, /unexpected argument "extra"/i);
+    expect(errorOf({})).toMatch(/components/);
+    expect(errorOf({ components: 'nope' })).toMatch(/components/);
+    expect(errorOf({ components: [], extra: 1 })).toMatch(/unexpected argument "extra"/i);
   });
 });

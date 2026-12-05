@@ -960,6 +960,7 @@ describe('WSL installations', () => {
       list: vi.fn(async () => ({ sessions: [] })),
       send: vi.fn(async () => ({ sessionId: 'recipient', title: 'Review', provider: 'codex', status: 'queued' as const })),
       read: vi.fn(),
+      askForm: vi.fn(),
     };
     const backend = createWSLBackend(await createWSLHost(), [native]);
     const session = backend.createSession({

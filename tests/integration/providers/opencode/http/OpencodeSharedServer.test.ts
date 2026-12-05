@@ -367,7 +367,7 @@ it('loads a module plugin folder once per shared server and forwards the native 
   await f.workspace.metadataService.loadCatalog();
   const list = vi.fn().mockResolvedValue({ sessions: [{ sessionId: 'target' }] });
   const send = vi.fn().mockResolvedValue({ sessionId: 'target', title: 'Review', provider: 'codex', status: 'queued' });
-  const session = f.createSession({ sessionTools: { list, send, read: vi.fn() } });
+  const session = f.createSession({ sessionTools: { list, send, read: vi.fn(), askForm: vi.fn() } });
   const control = await f.workspace.serverService.acquire(f.cli, f.root, f.environment);
   const events: ProviderExecutionEvent[] = [];
   const run = (async () => { for await (const e of session.execute(turn('hold')).events) events.push(e); })();
