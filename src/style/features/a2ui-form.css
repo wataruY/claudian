@@ -52,11 +52,14 @@
 :is(.claudian-a2ui-column, .claudian-a2ui-row)[data-align="end"] { align-items: flex-end; }
 :is(.claudian-a2ui-column, .claudian-a2ui-row)[data-align="stretch"] { align-items: stretch; }
 
+/* The form already draws a frame, so a Card groups as a section, not a third nested box. */
 .claudian-a2ui-card {
-  padding: 8px 10px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
-  background: var(--background-secondary);
+  min-width: 0;
+}
+
+.claudian-a2ui-card:not(:first-child) {
+  padding-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
 }
 
 .claudian-a2ui-explained {
@@ -164,29 +167,29 @@
 .claudian-a2ui-options.has-descriptions {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 14em), 1fr));
-  gap: 8px;
+  gap: 6px;
 }
 
 .claudian-a2ui-option-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
   align-items: start;
-  gap: 4px 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--background-modifier-border);
+  gap: 2px 8px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
   border-radius: 6px;
   background: var(--background-secondary);
   cursor: pointer;
 }
 
 .claudian-a2ui-option-card:hover {
-  border-color: var(--background-modifier-border-hover);
+  background: var(--background-modifier-hover);
 }
 
 .claudian-a2ui-option-card.is-selected {
   border-color: var(--interactive-accent);
   background: var(--background-modifier-hover);
-  box-shadow: 0 0 0 1px var(--interactive-accent);
 }
 
 .claudian-a2ui-option-card:focus-within {
