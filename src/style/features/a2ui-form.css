@@ -172,3 +172,9 @@ button.claudian-a2ui-form-button {
   font-family: inherit;
   font-size: inherit;
 }
+
+.claudian-a2ui-form-note {
+  color: var(--text-muted);
+  font-size: calc(12 * var(--claudian-font-px));
+  padding: 0 12px 6px;
+}

@@ -281,6 +281,7 @@ const ASK_FORM_PROPERTIES = {
 const ASK_FORM_DESCRIPTION = [
   'Ask the user for structured input through a form you compose, shown inline in the chat. Prefer it over AskUserQuestion in Claudian for choices, several fields, numbers, dates, or confirmations.',
   'The call blocks until the user submits or cancels.',
+  'If the call fails because it timed out or was cancelled by the harness, end the turn; the user\'s answer arrives later as a <form_response> message.',
   'Build the form (A2UI v0.9 basic catalog) as a flat "components" list of {id, component, ...props}; exactly one component has id "root", and containers refer to children by id.',
   'Components:',
   'Column/Row {children: [ids], justify?, align?};',

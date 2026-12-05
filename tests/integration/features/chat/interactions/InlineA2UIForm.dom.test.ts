@@ -2,6 +2,7 @@
 
 import { axe } from '@test/helpers/accessibility';
 import { fireEvent, waitFor, within } from '@testing-library/dom';
+import { Notice } from 'obsidian';
 
 import type { SessionToolAskFormArgs } from '@/core/session-tools/askFormSpec';
 import { SessionInteractions } from '@/features/chat/interactions/SessionInteractions';
@@ -251,5 +252,105 @@ describe('A2UI form checks and bindings', () => {
 
     await expect(result).resolves.toEqual({ status: 'submitted', values: { guests: [{ name: 'Ann' }, { name: 'Cy' }] } });
     expect(prompts.pendingCount).toBe(0);
+  });
+});
+
+describe('A2UI form after the harness gives up on the call', () => {
+  /** A form whose call is bound to a run signal, a harness cancellation, and a late-answer path. */
+  function openLate(send: (values: Record<string, unknown>) => Promise<void> = async () => undefined) {
+    const run = new AbortController();
+    const nativeCancel = new AbortController();
+    const lifetime = new AbortController();
+    const parent = document.body.createDiv();
+    const prompts = new SessionInteractions({ getPromptParentEl: () => parent });
+    const sent: Record<string, unknown>[] = [];
+    const result = prompts.askForm('form-1', FORM, run.signal, {
+      nativeCancel: nativeCancel.signal, lifetime: lifetime.signal,
+      send: async (values) => { sent.push(values); await send(values); },
+    });
+    const region = () => within(parent).getByRole('region', { name: FORM.title! });
+    /** What the harness timing out does: the native signal aborts and, merged in, so does the run signal. */
+    const harnessGivesUp = () => { nativeCancel.abort(); run.abort(); };
+    return { run, lifetime, parent, prompts, result, region, sent, harnessGivesUp };
+  }
+
+  it('keeps the form open and pending, with a note that the answer goes as a new message', async () => {
+    const { prompts, result, region, harnessGivesUp } = openLate();
+
+    harnessGivesUp();
+
+    await expect(result).resolves.toEqual({ status: 'cancelled' });
+    expect(prompts.pendingCount).toBe(1);
+    expect(within(region()).getByText(t('chat.form.detachedNote'))).toBeTruthy();
+    prompts.dismissAll();
+  });
+
+  it('delivers the submitted values once and closes the form', async () => {
+    const { prompts, region, sent, harnessGivesUp } = openLate();
+    harnessGivesUp();
+
+    fireEvent.input(within(region()).getByRole('textbox', { name: 'Release name' }), { target: { value: 'orca' } });
+    submit(region());
+
+    await waitFor(() => expect(prompts.pendingCount).toBe(0));
+    expect(sent).toEqual([{ env: ['staging'], tags: [], name: 'orca', ok: false, when: '', level: 1 }]);
+  });
+
+  it('survives the run ending and the turn being aborted after the harness gave up', async () => {
+    const { prompts, parent, run, harnessGivesUp } = openLate();
+    harnessGivesUp();
+    run.abort(new Error('turn ended'));
+    await Promise.resolve();
+
+    expect(prompts.pendingCount).toBe(1);
+    expect(within(parent).getByRole('region', { name: FORM.title! }).isConnected).toBe(true);
+    prompts.dismissAll();
+  });
+
+  it('cancels when Stop aborts the run without a native cancellation', async () => {
+    const { prompts, result, run, parent } = openLate();
+
+    run.abort();
+
+    await expect(result).resolves.toEqual({ status: 'cancelled' });
+    expect(prompts.pendingCount).toBe(0);
+    expect(within(parent).queryByRole('region')).toBeNull();
+  });
+
+  it('cancels a detached form when its binding is released', async () => {
+    const { prompts, lifetime, parent, harnessGivesUp } = openLate();
+    harnessGivesUp();
+
+    lifetime.abort();
+
+    expect(prompts.pendingCount).toBe(0);
+    expect(within(parent).queryByRole('region')).toBeNull();
+  });
+
+  it('closes without sending when the user cancels a detached form', async () => {
+    const { prompts, region, sent, harnessGivesUp } = openLate();
+    harnessGivesUp();
+
+    fireEvent.click(within(region()).getByRole('button', { name: t('common.cancel') }));
+
+    expect(prompts.pendingCount).toBe(0);
+    expect(sent).toEqual([]);
+  });
+
+  it('tells the user when delivery fails and keeps the form open for another try', async () => {
+    vi.mocked(Notice).mockClear();
+    let fail = true;
+    const { prompts, region, sent, harnessGivesUp } = openLate(async () => { if (fail) throw new Error('Mailbox full'); });
+    harnessGivesUp();
+
+    fireEvent.input(within(region()).getByRole('textbox', { name: 'Release name' }), { target: { value: 'orca' } });
+    submit(region());
+    await waitFor(() => expect(Notice).toHaveBeenCalledWith(t('chat.form.sendFailed', { error: 'Mailbox full' })));
+    expect(prompts.pendingCount).toBe(1);
+
+    fail = false;
+    submit(region());
+    await waitFor(() => expect(prompts.pendingCount).toBe(0));
+    expect(sent).toHaveLength(2);
   });
 });

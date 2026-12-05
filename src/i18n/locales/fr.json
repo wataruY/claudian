@@ -246,7 +246,9 @@
     "form": {
       "title": "Formulaire",
       "submit": "Envoyer",
-      "cancelled": "Annulé"
+      "cancelled": "Annulé",
+      "detachedNote": "Cette demande a expiré. Votre réponse sera envoyée dans un nouveau message.",
+      "sendFailed": "Impossible d'envoyer la réponse : {error}"
     },
     "tools": {
       "calls": "Appels d’outils",

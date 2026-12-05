@@ -1971,3 +1971,37 @@ it('returns unsent queued input when a completed response cannot be saved', asyn
   expect(tab.state.messages.some(message => message.contentBlocks?.some(block => block.type === 'text' && block.content === 'Completed response'))).toBe(true);
   await destroyTab(tab);
 });
+
+describe('a form the harness stopped waiting for', () => {
+  const FORM = { title: 'Deploy "now"', components: [{ id: 'root', component: 'CheckBox' as const, label: 'Proceed', value: { path: '/ok' as const } }] };
+
+  it('stays open and delivers the answer to the same session as a new user message', async () => {
+    const h = await setup();
+    vi.spyOn(h.plugin, 'ensureConversationMetadataLoaded').mockResolvedValue(undefined);
+    const tab = await h.attach();
+    const run = new AbortController();
+    const nativeCancel = new AbortController();
+    const port = h.messaging.bindSessionTools('conversation').port;
+
+    const call = port.askForm(FORM, AbortSignal.any([run.signal, nativeCancel.signal]), nativeCancel.signal);
+    await within(document.body).findByRole('region', { name: 'Deploy "now"' });
+    nativeCancel.abort();
+    await call;
+    // The form is drawn again with its note, from the same data.
+    const region = within(document.body).getByRole('region', { name: 'Deploy "now"' });
+    expect(within(region).getByText(t('chat.form.detachedNote'))).toBeTruthy();
+    expect(h.messaging.getPendingInteractions('conversation')).toMatchObject([{ kind: 'form' }]);
+
+    fireEvent.click(within(region).getByRole('checkbox', { name: 'Proceed' }));
+    const requested = h.backend.nextRequest(() => true);
+    fireEvent.click(within(region).getByRole('button', { name: t('chat.form.submit') }));
+
+    const request = await requested;
+    expect(request.input.filter(block => block.type === 'text').map(block => block.text).join(''))
+      .toBe('<form_response title="Deploy &quot;now&quot;">{"values":{"ok":true}}</form_response>');
+    expect(h.messaging.getPendingInteractions('conversation')).toEqual([]);
+    h.backend.latest.complete();
+    await tab.session.runtime.turns.drain();
+    await destroyTab(tab);
+  });
+});

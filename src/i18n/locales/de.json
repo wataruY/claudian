@@ -246,7 +246,9 @@
     "form": {
       "title": "Formular",
       "submit": "Absenden",
-      "cancelled": "Abgebrochen"
+      "cancelled": "Abgebrochen",
+      "detachedNote": "Diese Anfrage ist abgelaufen. Deine Antwort wird als neue Nachricht gesendet.",
+      "sendFailed": "Die Antwort konnte nicht gesendet werden: {error}"
     },
     "tools": {
       "calls": "Werkzeugaufrufe",

@@ -76,7 +76,9 @@ export class SessionMessagingService {
         list: (args, signal) => invoke(signal, current => this.list(conversationId, args, current)),
         send: (args, signal) => invoke(signal, current => this.send(conversationId, args, current)),
         read: (args, signal) => invoke(signal, current => this.read(args, current)),
-        askForm: (args, signal) => invoke(signal, current => this.askForm(conversationId, args, current)),
+        askForm: (args, signal, nativeCancel) => invoke(signal, current => this.askForm(
+          conversationId, args, current, nativeCancel, AbortSignal.any([binding.signal, this.shutdown.signal]),
+        )),
       },
       dispose: () => binding.abort(new Error('The caller session binding was released')),
     };
@@ -129,10 +131,23 @@ export class SessionMessagingService {
   }
 
   /** Shows the form in the caller's live conversation and waits for the user. */
-  private askForm(conversationId: string, args: SessionToolAskFormArgs, signal: AbortSignal): Promise<SessionToolAskFormResult> {
+  private askForm(
+    conversationId: string,
+    args: SessionToolAskFormArgs,
+    signal: AbortSignal,
+    nativeCancel: AbortSignal | undefined,
+    lifetime: AbortSignal,
+  ): Promise<SessionToolAskFormResult> {
     const model = this.liveModel(conversationId);
     if (!model) return Promise.reject(new Error('This session is not open in a chat view, so the user cannot be asked. Ask in your reply instead.'));
-    return model.inlinePrompts.askForm(`form:${crypto.randomUUID()}`, args, signal);
+    // A form the harness gave up on still delivers its answer, as the next message of this session.
+    const late = nativeCancel && {
+      nativeCancel, lifetime,
+      send: async (values: Record<string, unknown>) => {
+        await this.sendAsUser(conversationId, { text: formResponseText(args.title, values), mode: 'steer' });
+      },
+    };
+    return model.inlinePrompts.askForm(`form:${crypto.randomUUID()}`, args, signal, late);
   }
 
   private liveModel(sessionId: string) {
@@ -436,4 +451,10 @@ function liveProjects(host: ChatFeatureHost) {
 
 function formatOptions(options: readonly string[]): string {
   return options.length > 0 ? options.join(', ') : 'none';
+}
+
+/** The message a late form answer arrives as; the title is an XML attribute, so quotes and markup are escaped. */
+function formResponseText(title: string | undefined, values: Record<string, unknown>): string {
+  const attribute = title === undefined ? '' : ` title="${title.replace(/[&"<>]/g, char => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[char]!)}"`;
+  return `<form_response${attribute}>${JSON.stringify({ values })}</form_response>`;
 }

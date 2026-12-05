@@ -246,7 +246,9 @@
     "form": {
       "title": "フォーム",
       "submit": "送信",
-      "cancelled": "キャンセルしました"
+      "cancelled": "キャンセルしました",
+      "detachedNote": "このリクエストはタイムアウトしました。回答は新しいメッセージとして送信されます。",
+      "sendFailed": "回答を送信できませんでした: {error}"
     },
     "tools": {
       "calls": "ツール呼び出し",

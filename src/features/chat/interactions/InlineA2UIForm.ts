@@ -41,6 +41,8 @@ export class InlineA2UIForm {
     private readonly form: SessionToolAskFormArgs,
     private readonly surface: AskFormSurface,
     private readonly onDone: (result: SessionToolAskFormResult) => void,
+    /** Shown under the title, e.g. that the answer will go as a new message. */
+    private readonly note?: string,
   ) {
     this.containerEl = containerEl;
     this.boundKeyDown = event => {
@@ -60,6 +62,7 @@ export class InlineA2UIForm {
     });
     this.rootEl = rootEl;
     rootEl.createDiv({ cls: 'claudian-ask-inline-title', text: title });
+    if (this.note) rootEl.createDiv({ cls: 'claudian-a2ui-form-note', text: this.note });
     const bodyEl = rootEl.createDiv({ cls: 'claudian-a2ui-form-body' });
     this.#renderComponent(bodyEl, 'root', '/');
 

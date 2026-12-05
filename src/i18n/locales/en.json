@@ -246,7 +246,9 @@
     "form": {
       "title": "Form",
       "submit": "Submit",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "detachedNote": "This request timed out. Your answer will be sent as a new message.",
+      "sendFailed": "Could not send the answer: {error}"
     },
     "tools": {
       "calls": "Tool calls",

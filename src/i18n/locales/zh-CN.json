@@ -246,7 +246,9 @@
     "form": {
       "title": "表单",
       "submit": "提交",
-      "cancelled": "已取消"
+      "cancelled": "已取消",
+      "detachedNote": "此请求已超时。你的回答将作为新消息发送。",
+      "sendFailed": "无法发送回答: {error}"
     },
     "tools": {
       "calls": "工具调用",
