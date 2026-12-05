@@ -297,6 +297,12 @@ export class SessionInteractions {
   /** Every pending request, whatever its state: what asks for the user's attention. */
   get pendingCount(): number { return this.pending.size; }
 
+  /** Escape for the shown form when keyboard focus is in it; the view's keymap calls this before its own Escape. */
+  handleEscape(): boolean {
+    const entry = this.#focusedId === null ? undefined : this.pending.get(this.#focusedId);
+    return entry?.kind === 'form' && entry.inline instanceof InlineA2UIForm ? entry.inline.handleEscape() : false;
+  }
+
   /**
    * Requests the session must wait for before it carries on. A form the harness gave up on is
    * waiting for the user to send it later, so it holds nothing.

@@ -44,6 +44,7 @@ export class InlineA2UIForm {
   private containerEl: HTMLElement | null;
   private rootEl: HTMLElement | null = null;
   private fields: FormField[] = [];
+  private pickers: TagPicker[] = [];
   private bound: { binder: Binder; unsubscribe: () => void }[] = [];
   private readonly boundKeyDown: (event: KeyboardEvent) => void;
 
@@ -60,9 +61,9 @@ export class InlineA2UIForm {
     this.containerEl = containerEl;
     this.boundKeyDown = event => {
       if (event.key !== 'Escape') return;
+      this.#escape();
       event.preventDefault();
       event.stopPropagation();
-      this.#cancel();
     };
   }
 
@@ -123,6 +124,21 @@ export class InlineA2UIForm {
     }
     this.bound = [];
     this.fields = [];
+    this.pickers = [];
+  }
+
+  /**
+   * Escape while focus is in the form: an open tag listbox closes first, otherwise the form cancels.
+   * Obsidian's keymap takes Escape before the form sees it, so the chat view routes it here.
+   */
+  handleEscape(): boolean {
+    if (!this.hasFocus()) return false;
+    this.#escape();
+    return true;
+  }
+
+  #escape(): void {
+    if (!this.pickers.some(picker => picker.closeList())) this.#cancel();
   }
 
   #cancel(): void {
@@ -352,6 +368,7 @@ export class InlineA2UIForm {
       max: typeof max === 'number' ? max : undefined,
       onChange: tags => write(binder.snapshot, tags),
     });
+    this.pickers.push(picker);
     picker.inputEl.setAttribute('aria-describedby', `${id}-error`);
     this.#watchField(binder, picker.inputEl, this.#errorsEl(fieldEl, id), (props) => {
       this.#setLabel(labelEl, picker.inputEl, props.label, componentId);

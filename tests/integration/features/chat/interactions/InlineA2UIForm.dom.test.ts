@@ -118,6 +118,17 @@ describe('A2UI form prompt', () => {
     await expect(result).resolves.toMatchObject({ status: 'submitted', values: { name: 'valid' } });
   });
 
+  it('takes Escape routed from the view only while focus is inside the form', async () => {
+    const { prompts, result, region } = open();
+
+    expect(prompts.handleEscape()).toBe(false);
+    expect(region.isConnected).toBe(true);
+
+    within(region).getAllByRole('textbox')[0].focus();
+    expect(prompts.handleEscape()).toBe(true);
+    await expect(result).resolves.toEqual({ status: 'cancelled' });
+  });
+
   it.each([
     ['the Cancel button', (region: HTMLElement) => fireEvent.click(within(region).getByRole('button', { name: t('common.cancel') }))],
     ['Escape', (region: HTMLElement) => fireEvent.keyDown(region, { key: 'Escape' })],

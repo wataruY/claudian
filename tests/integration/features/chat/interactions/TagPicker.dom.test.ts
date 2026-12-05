@@ -234,6 +234,19 @@ describe('TagPicker', () => {
     await expect(result).resolves.toEqual({ status: 'cancelled' });
   });
 
+  it('closes the listbox before cancelling when Escape is routed from the view', async () => {
+    const { prompts, input, result, region } = open(form());
+    input.focus();
+    type(input, 'ag');
+
+    expect(prompts.handleEscape()).toBe(true);
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    expect(region.isConnected).toBe(true);
+
+    expect(prompts.handleEscape()).toBe(true);
+    await expect(result).resolves.toEqual({ status: 'cancelled' });
+  });
+
   it('completes from the suggestions alone when there is no host', () => {
     const { region, input } = open(form(), null);
     type(input, 'b');

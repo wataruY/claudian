@@ -175,15 +175,14 @@ export class TagPicker {
           this.#remove(this.#selected[this.#selected.length - 1]);
         }
         return;
-      case 'Escape':
-        // The listbox closes first; the form's own Escape (cancel) only sees the key once it is closed.
-        if (this.#open) {
-          event.preventDefault();
-          event.stopPropagation();
-          this.#show(false);
-        }
-        return;
     }
+  }
+
+  /** Closes the listbox; returns whether it was open, so the form's Escape closes it before cancelling. */
+  closeList(): boolean {
+    if (!this.#open) return false;
+    this.#show(false);
+    return true;
   }
 
   #pick(row: Row): void {
