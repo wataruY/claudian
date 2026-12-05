@@ -30,8 +30,20 @@ import {
   RegexImplementation,
   RequiredImplementation,
 } from '../../../node_modules/@a2ui/web_core/src/v0_9/basic_catalog/functions/basic_functions.js';
+import { DynamicStringSchema } from '../../../node_modules/@a2ui/web_core/src/v0_9/schema/common-types.js';
 
 export const ASK_FORM_CATALOG_ID = 'claudian-form';
+
+/**
+ * Claudian's own component: a Markdown description (text and vault embeds such as `![[img.png]]`)
+ * shown above `child`. It extends Card's schema, so web_core checks `child` like any other reference.
+ */
+const ExplainedApi: ComponentApi = {
+  name: 'Explained',
+  schema: CardApi.schema.extend({
+    description: DynamicStringSchema.describe('Markdown shown above the child; vault files embed as ![[path/in/vault.png]] or ![[Note]].'),
+  }).strict(),
+} as ComponentApi;
 
 let catalog: Catalog<ComponentApi> | undefined;
 
@@ -45,7 +57,7 @@ export function getAskFormCatalog(): Catalog<ComponentApi> {
     ASK_FORM_CATALOG_ID,
     '0.9',
     [
-      TextApi, ColumnApi, RowApi, CardApi, DividerApi,
+      TextApi, ColumnApi, RowApi, CardApi, ExplainedApi, DividerApi,
       TextFieldApi, CheckBoxApi, ChoicePickerApi, SliderApi, DateTimeInputApi,
     ],
     [

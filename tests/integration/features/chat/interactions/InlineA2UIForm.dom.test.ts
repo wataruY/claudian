@@ -36,9 +36,23 @@ const FORM: SessionToolAskFormArgs = {
   data: { env: ['staging'] },
 };
 
-function open(form: SessionToolAskFormArgs = FORM, signal?: AbortSignal) {
+/** A stand-in for the chat's Markdown renderer that records what it was given and what was released. */
+function fakeMarkdown() {
+  const rendered: { el: HTMLElement; markdown: string }[] = [];
+  const released: HTMLElement[] = [];
+  return {
+    rendered,
+    released,
+    markdown: {
+      render: (el: HTMLElement, markdown: string) => { rendered.push({ el, markdown }); el.setText(`[md] ${markdown}`); },
+      release: (container: HTMLElement) => { released.push(container); },
+    },
+  };
+}
+
+function open(form: SessionToolAskFormArgs = FORM, signal?: AbortSignal, markdown?: ReturnType<typeof fakeMarkdown>['markdown']) {
   const parent = document.body.createDiv();
-  const prompts = new SessionInteractions({ getPromptParentEl: () => parent });
+  const prompts = new SessionInteractions({ getPromptParentEl: () => parent, markdown });
   const result = prompts.askForm('form-1', form, signal);
   const region = within(parent).getByRole('region', { name: form.title ?? t('chat.form.title') });
   return { parent, prompts, result, region };
@@ -371,5 +385,58 @@ describe('A2UI form after the harness gives up on the call', () => {
     expect(prompts.pendingCount).toBe(1);
     finishSend();
     await waitFor(() => expect(prompts.pendingCount).toBe(0));
+  });
+});
+
+describe('A2UI form Markdown descriptions', () => {
+  it('shows an Explained description above its child and writes the child\'s answer', async () => {
+    const md = fakeMarkdown();
+    const { prompts, result, region } = open({
+      components: [
+        { id: 'root', component: 'Explained', child: 'ok', description: 'Look at ![[shot.png]]' },
+        { id: 'ok', component: 'CheckBox', label: 'Looks fine', value: { path: '/ok' } },
+      ],
+    }, undefined, md.markdown);
+
+    expect(md.rendered.map(item => item.markdown)).toEqual(['Look at ![[shot.png]]']);
+    const description = md.rendered[0].el;
+    expect(description.classList.contains('claudian-a2ui-explained-description')).toBe(true);
+    const checkbox = within(region).getByRole('checkbox', { name: 'Looks fine' });
+    expect(description.compareDocumentPosition(checkbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.click(checkbox);
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { ok: true } });
+    prompts.dismissAll();
+  });
+
+  it('renders a description again when the data it reads changes', () => {
+    const md = fakeMarkdown();
+    const { prompts, region } = open({
+      components: [
+        { id: 'root', component: 'Explained', child: 'name', description: { call: 'formatString', args: { value: 'Hello ${/name}' } } },
+        { id: 'name', component: 'TextField', label: 'Name', value: { path: '/name' } },
+      ],
+    }, undefined, md.markdown);
+
+    fireEvent.input(within(region).getByRole('textbox', { name: 'Name' }), { target: { value: 'orca' } });
+    expect(md.rendered.map(item => item.markdown)).toEqual(['Hello ', 'Hello orca']);
+    prompts.dismissAll();
+  });
+
+  it('releases what it rendered when the presentation is dropped', () => {
+    const md = fakeMarkdown();
+    const { parent, prompts } = open({
+      components: [
+        { id: 'root', component: 'Explained', child: 'ok', description: 'Hi' },
+        { id: 'ok', component: 'CheckBox', label: 'OK', value: { path: '/ok' } },
+      ],
+    }, undefined, md.markdown);
+    const root = parent.querySelector<HTMLElement>('.claudian-a2ui-form')!;
+
+    prompts.detachPresentation();
+    expect(md.released).toContain(root);
+    expect(parent.querySelector('.claudian-a2ui-form')).toBeNull();
+    prompts.dismissAll();
   });
 });

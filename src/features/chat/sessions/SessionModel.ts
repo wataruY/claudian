@@ -152,6 +152,10 @@ export class SessionModel {
       getPromptParentEl: () => this.presentation?.getPromptParentEl() ?? null,
       getSuppressedEl: () => this.presentation?.getSuppressedEl() ?? null,
       onBeforeShow: () => this.streamController.hideWaitingIndicators(),
+      markdown: {
+        render: (el, markdown) => { void this.presentation?.renderer.renderContent(el, markdown); },
+        release: container => this.presentation?.renderer.releaseContent(container),
+      },
       onPendingChanged: (interactionId, pending) => session.signal({ type: 'interaction', interactionId, pending }),
     });
     // Messages waiting on a blocking request resume when the last one stops blocking, settled or not.

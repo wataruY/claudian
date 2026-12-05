@@ -73,6 +73,30 @@ describe('claudian_ask_user_form decoding', () => {
     ]))).toMatch(pattern);
   });
 
+  describe('Explained', () => {
+    const explained = (extra: Record<string, unknown> = {}) => withComponents([
+      { id: 'root', component: 'Explained', child: 'pick', description: 'Look at ![[shot.png]]', ...extra },
+      { id: 'pick', component: 'CheckBox', label: 'OK', value: { path: '/ok' } },
+    ]);
+
+    it('accepts a description bound to the data model', () => {
+      expect(decode(explained()).ok).toBe(true);
+      expect(decode(explained({ description: { path: '/note' } })).ok).toBe(true);
+    });
+
+    it('rejects a child that does not resolve', () => {
+      expect(errorOf(explained({ child: 'missing' }))).toMatch(/'missing'/);
+    });
+
+    it('rejects an unknown key', () => {
+      expect(errorOf(explained({ color: 'red' }))).toMatch(/color/);
+    });
+
+    it('requires a description', () => {
+      expect(errorOf(explained({ description: undefined }))).toMatch(/description/);
+    });
+  });
+
   it('rejects duplicate ids', () => {
     expect(errorOf(withComponents([
       { id: 'root', component: 'Column', children: ['c'] },

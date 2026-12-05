@@ -837,6 +837,11 @@ export class MessageRenderer {
     return this.#markdown.render(el, markdown, options);
   }
 
+  /** Releases the renders at or inside `container` that `renderContent` made. */
+  releaseContent(container: HTMLElement): void {
+    this.#markdown.release(container);
+  }
+
   private findMessageEl(id: string): HTMLElement | null {
     const cached = this.messageEls.get(id);
     if (cached && this.messagesEl.contains(cached)) return cached;

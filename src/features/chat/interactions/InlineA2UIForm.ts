@@ -21,6 +21,13 @@ interface FormField {
   revealed: boolean;
 }
 
+/** Renders Markdown the agent wrote (text and vault embeds) into an element, and drops those renders again. */
+export interface AskFormMarkdown {
+  render(el: HTMLElement, markdown: string): void;
+  /** Releases every render at or inside `container`. */
+  release(container: HTMLElement): void;
+}
+
 const asString = (value: unknown): string => (typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : '');
 const asStrings = (value: unknown): string[] => (Array.isArray(value) ? value.filter(item => typeof item === 'string') : []);
 
@@ -43,6 +50,8 @@ export class InlineA2UIForm {
     private readonly onDone: (result: SessionToolAskFormResult) => void,
     /** Shown under the title, e.g. that the answer will go as a new message. */
     private readonly note?: string,
+    /** Without it, descriptions show as plain text. */
+    private readonly markdown?: AskFormMarkdown,
   ) {
     this.containerEl = containerEl;
     this.boundKeyDown = event => {
@@ -100,6 +109,7 @@ export class InlineA2UIForm {
   /** Drops only this view; the data and the pending request stay with the session's surface. */
   disposePresentation(): void {
     this.rootEl?.removeEventListener('keydown', this.boundKeyDown);
+    if (this.rootEl) this.markdown?.release(this.rootEl);
     this.rootEl?.remove();
     this.rootEl = null;
     this.containerEl = null;
@@ -172,6 +182,19 @@ export class InlineA2UIForm {
         this.#renderChildren(parentEl.createDiv({ cls: 'claudian-a2ui-card' }), binder, [props.child as string], basePath);
         return;
       }
+      case 'Explained': {
+        const el = parentEl.createDiv({ cls: 'claudian-a2ui-explained' });
+        const descriptionEl = el.createDiv({ cls: 'claudian-a2ui-explained-description' });
+        let shown: string | undefined;
+        this.#watch(binder, (next) => {
+          const markdown = asString(next.description);
+          if (markdown === shown) return;
+          shown = markdown;
+          this.#renderMarkdown(descriptionEl, markdown);
+        });
+        this.#renderComponent(el, props.child as string, basePath);
+        return;
+      }
       case 'Divider':
         binder.dispose();
         parentEl.createEl('hr', { cls: `claudian-a2ui-divider is-${props.axis === 'vertical' ? 'vertical' : 'horizontal'}` });
@@ -183,6 +206,11 @@ export class InlineA2UIForm {
       case 'Slider': return this.#renderSlider(parentEl, binder, id);
       case 'DateTimeInput': return this.#renderDateTime(parentEl, binder, id);
     }
+  }
+
+  #renderMarkdown(el: HTMLElement, markdown: string): void {
+    if (this.markdown) this.markdown.render(el, markdown);
+    else el.setText(markdown);
   }
 
   #renderChildren(el: HTMLElement, binder: Binder, children: readonly ChildRef[] | undefined, basePath: string): void {

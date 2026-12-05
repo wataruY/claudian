@@ -122,6 +122,10 @@ export class SideChatRuntime {
     this.#prompts = new SessionInteractions({
       getPromptParentEl: () => this.#presentation?.getPromptParentEl() ?? null,
       onBeforeShow: () => this.#stream.hideWaitingIndicators(),
+      markdown: {
+        render: (el, markdown) => { void this.renderer?.renderContent(el, markdown); },
+        release: container => this.renderer?.releaseContent(container),
+      },
     });
     this.#prompts.subscribe(() => this.state.setActionRequired(this.#prompts.pendingCount > 0, this.#prompts.pendingCount));
     this.#prompts.bindAsyncQuestions({
