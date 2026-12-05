@@ -248,7 +248,19 @@
       "submit": "Enviar",
       "cancelled": "Cancelado",
       "detachedNote": "Esta solicitud caducó. Tu respuesta se enviará como un mensaje nuevo.",
-      "sendFailed": "No se pudo enviar la respuesta: {error}"
+      "sendFailed": "No se pudo enviar la respuesta: {error}",
+      "tags": {
+        "input": "Añadir una etiqueta",
+        "new": "nueva",
+        "create": "Crear #{tag}",
+        "invalid": "Etiqueta no válida: solo letras, dígitos, _ - y /, y no solo dígitos.",
+        "disallowed": "Solo se pueden añadir etiquetas existentes o sugeridas.",
+        "max": "Como máximo {max} etiquetas.",
+        "remove": "Quitar #{tag}",
+        "suggestions": "Sugerencias",
+        "recommended": "recomendada",
+        "uses": "{count} notas"
+      }
     },
     "pending": {
       "pagerLabel": "Solicitudes pendientes",

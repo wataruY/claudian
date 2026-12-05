@@ -248,7 +248,19 @@
       "submit": "Envoyer",
       "cancelled": "Annulé",
       "detachedNote": "Cette demande a expiré. Votre réponse sera envoyée dans un nouveau message.",
-      "sendFailed": "Impossible d'envoyer la réponse : {error}"
+      "sendFailed": "Impossible d'envoyer la réponse : {error}",
+      "tags": {
+        "input": "Ajouter un tag",
+        "new": "nouveau",
+        "create": "Créer #{tag}",
+        "invalid": "Tag invalide : lettres, chiffres, _ - et / uniquement, pas uniquement des chiffres.",
+        "disallowed": "Seuls les tags existants ou suggérés peuvent être ajoutés.",
+        "max": "{max} tags au maximum.",
+        "remove": "Retirer #{tag}",
+        "suggestions": "Suggestions",
+        "recommended": "recommandé",
+        "uses": "{count} notes"
+      }
     },
     "pending": {
       "pagerLabel": "Demandes en attente",

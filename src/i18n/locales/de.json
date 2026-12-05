@@ -248,7 +248,19 @@
       "submit": "Absenden",
       "cancelled": "Abgebrochen",
       "detachedNote": "Diese Anfrage ist abgelaufen. Deine Antwort wird als neue Nachricht gesendet.",
-      "sendFailed": "Die Antwort konnte nicht gesendet werden: {error}"
+      "sendFailed": "Die Antwort konnte nicht gesendet werden: {error}",
+      "tags": {
+        "input": "Tag hinzufügen",
+        "new": "neu",
+        "create": "#{tag} erstellen",
+        "invalid": "Kein gültiger Tag: nur Buchstaben, Ziffern, _ - und /, nicht nur Ziffern.",
+        "disallowed": "Nur vorhandene oder vorgeschlagene Tags können hinzugefügt werden.",
+        "max": "Höchstens {max} Tags.",
+        "remove": "#{tag} entfernen",
+        "suggestions": "Vorschläge",
+        "recommended": "empfohlen",
+        "uses": "{count} Notizen"
+      }
     },
     "pending": {
       "pagerLabel": "Offene Anfragen",

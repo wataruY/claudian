@@ -248,7 +248,19 @@
       "submit": "提交",
       "cancelled": "已取消",
       "detachedNote": "此请求已超时。你的回答将作为新消息发送。",
-      "sendFailed": "无法发送回答: {error}"
+      "sendFailed": "无法发送回答: {error}",
+      "tags": {
+        "input": "添加标签",
+        "new": "新建",
+        "create": "创建 #{tag}",
+        "invalid": "标签无效：只能使用字母、数字、_ - /，且不能全为数字。",
+        "disallowed": "只能添加已有或建议的标签。",
+        "max": "最多 {max} 个标签。",
+        "remove": "移除 #{tag}",
+        "suggestions": "建议",
+        "recommended": "推荐",
+        "uses": "{count} 篇笔记"
+      }
     },
     "pending": {
       "pagerLabel": "待处理请求",

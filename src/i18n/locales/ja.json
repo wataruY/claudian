@@ -248,7 +248,19 @@
       "submit": "送信",
       "cancelled": "キャンセルしました",
       "detachedNote": "このリクエストはタイムアウトしました。回答は新しいメッセージとして送信されます。",
-      "sendFailed": "回答を送信できませんでした: {error}"
+      "sendFailed": "回答を送信できませんでした: {error}",
+      "tags": {
+        "input": "タグを追加",
+        "new": "新規",
+        "create": "#{tag} を作成",
+        "invalid": "使えないタグです。文字・数字・_ - / のみで、数字だけは不可です。",
+        "disallowed": "既存または提案されたタグのみ追加できます。",
+        "max": "タグは最大 {max} 個までです。",
+        "remove": "#{tag} を外す",
+        "suggestions": "提案",
+        "recommended": "おすすめ",
+        "uses": "{count} 件"
+      }
     },
     "pending": {
       "pagerLabel": "保留中のリクエスト",

@@ -248,7 +248,19 @@
       "submit": "제출",
       "cancelled": "취소됨",
       "detachedNote": "이 요청은 시간 초과되었습니다. 답변은 새 메시지로 전송됩니다.",
-      "sendFailed": "답변을 보내지 못했습니다: {error}"
+      "sendFailed": "답변을 보내지 못했습니다: {error}",
+      "tags": {
+        "input": "태그 추가",
+        "new": "새 태그",
+        "create": "#{tag} 만들기",
+        "invalid": "올바르지 않은 태그입니다. 글자, 숫자, _ - / 만 쓸 수 있고 숫자만으로는 안 됩니다.",
+        "disallowed": "기존 태그나 제안된 태그만 추가할 수 있습니다.",
+        "max": "태그는 최대 {max}개입니다.",
+        "remove": "#{tag} 제거",
+        "suggestions": "제안",
+        "recommended": "추천",
+        "uses": "노트 {count}개"
+      }
     },
     "pending": {
       "pagerLabel": "대기 중인 요청",

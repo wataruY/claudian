@@ -248,7 +248,19 @@
       "submit": "送出",
       "cancelled": "已取消",
       "detachedNote": "此請求已逾時。你的回答將作為新訊息傳送。",
-      "sendFailed": "無法傳送回答: {error}"
+      "sendFailed": "無法傳送回答: {error}",
+      "tags": {
+        "input": "新增標籤",
+        "new": "新建",
+        "create": "建立 #{tag}",
+        "invalid": "標籤無效：只能使用字母、數字、_ - /，且不能全為數字。",
+        "disallowed": "只能新增既有或建議的標籤。",
+        "max": "最多 {max} 個標籤。",
+        "remove": "移除 #{tag}",
+        "suggestions": "建議",
+        "recommended": "推薦",
+        "uses": "{count} 篇筆記"
+      }
     },
     "pending": {
       "pagerLabel": "待處理請求",

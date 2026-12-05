@@ -248,7 +248,19 @@
       "submit": "Submit",
       "cancelled": "Cancelled",
       "detachedNote": "This request timed out. Your answer will be sent as a new message.",
-      "sendFailed": "Could not send the answer: {error}"
+      "sendFailed": "Could not send the answer: {error}",
+      "tags": {
+        "input": "Add a tag",
+        "new": "new",
+        "create": "Create #{tag}",
+        "invalid": "Not a valid tag: use letters, digits, _ - and /, and not only digits.",
+        "disallowed": "Only existing or suggested tags can be added.",
+        "max": "At most {max} tags.",
+        "remove": "Remove #{tag}",
+        "suggestions": "Suggested",
+        "recommended": "recommended",
+        "uses": "{count} notes"
+      }
     },
     "pending": {
       "pagerLabel": "Pending requests",
