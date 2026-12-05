@@ -35,6 +35,7 @@ import { ConversationTitleGeneration } from '@/features/chat/conversation/Conver
 import { SessionMessagingService } from '@/features/chat/session-messaging/SessionMessagingService';
 import { SessionRuntimePool } from '@/features/chat/sessions/SessionRuntimePool';
 import { ZenModeController } from '@/features/chat/zen/ZenModeController';
+import { t } from '@/i18n/i18n';
 import * as sdkSession from '@/providers/claude/history/ClaudeHistoryStore';
 import { createCodexModelCatalogCommit } from '@/providers/codex/app/CodexWorkspaceServices';
 import { CodexModelCatalogCoordinator } from '@/providers/codex/runtime/CodexModelCatalogCoordinator';
@@ -2242,6 +2243,17 @@ describe('ClaudianPlugin', () => {
       await ribbonCallback();
 
       expect(mockApp.workspace.revealLeaf).toHaveBeenCalledWith(mockLeaf);
+    });
+  });
+
+  describe('pending requests', () => {
+    it('registers the list command and a status bar count that stays hidden while nothing is pending', async () => {
+      await plugin.onload();
+
+      expect(getRegisteredCommand('show-pending-interactions').name).toBe(t('chat.pending.command'));
+      const statusEl = (plugin.addStatusBarItem as Mock).mock.results[0].value as HTMLElement;
+      expect(statusEl.classList.contains('claudian-hidden')).toBe(true);
+      expect(statusEl.getAttribute('role')).toBe('button');
     });
   });
 

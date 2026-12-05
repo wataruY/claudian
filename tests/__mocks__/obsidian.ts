@@ -106,6 +106,7 @@ export class Plugin {
 
   addRibbonIcon = vi.fn();
   addCommand = vi.fn();
+  addStatusBarItem = vi.fn(() => hostDocument().createElement('div'));
   addSettingTab = vi.fn();
   registerView = vi.fn();
   registerEvent = vi.fn();
@@ -861,4 +862,62 @@ export class Modal {
   }
   onOpen(): void {}
   onClose(): void {}
+}
+
+/**
+ * Obsidian's suggester modal: the input filters `getSuggestions`, each result renders into a
+ * `.suggestion-item`, and choosing one (click or Enter on the active result) closes the modal
+ * before `onChooseSuggestion` runs.
+ */
+export abstract class SuggestModal<T> extends Modal {
+  limit = 100;
+  emptyStateText = 'No results found.';
+  readonly inputEl: HTMLInputElement;
+  readonly resultContainerEl: HTMLElement;
+  private shown: T[] = [];
+
+  constructor(app: App) {
+    super(app);
+    const prompt = this.modalEl.createDiv('prompt');
+    this.inputEl = prompt.createEl('input', { cls: 'prompt-input', attr: { type: 'text' } });
+    this.resultContainerEl = prompt.createDiv('prompt-results');
+    this.inputEl.addEventListener('input', () => { this.refresh(); });
+  }
+
+  setPlaceholder(placeholder: string): void { this.inputEl.placeholder = placeholder; }
+  setInstructions(_instructions: unknown[]): void {}
+  onNoSuggestion(): void {
+    this.resultContainerEl.empty();
+    this.resultContainerEl.createDiv({ cls: 'suggestion-empty', text: this.emptyStateText });
+  }
+  selectSuggestion(value: T, evt: MouseEvent | KeyboardEvent): void {
+    this.close();
+    this.onChooseSuggestion(value, evt);
+  }
+  override open(): void {
+    super.open();
+    this.refresh();
+  }
+
+  abstract getSuggestions(query: string): T[] | Promise<T[]>;
+  abstract renderSuggestion(value: T, el: HTMLElement): void;
+  abstract onChooseSuggestion(item: T, evt: MouseEvent | KeyboardEvent): void;
+
+  /** Synchronous suggestions render at once; a promise renders when it settles. */
+  private refresh(): void {
+    const suggestions = this.getSuggestions(this.inputEl.value);
+    if (Array.isArray(suggestions)) this.render(suggestions);
+    else void suggestions.then(values => this.render(values));
+  }
+
+  private render(values: T[]): void {
+    this.shown = values.slice(0, this.limit);
+    this.resultContainerEl.empty();
+    if (this.shown.length === 0) { this.onNoSuggestion(); return; }
+    for (const value of this.shown) {
+      const el = this.resultContainerEl.createDiv({ cls: 'suggestion-item', attr: { role: 'option', tabindex: '0' } });
+      this.renderSuggestion(value, el);
+      el.addEventListener('click', event => this.selectSuggestion(value, event));
+    }
+  }
 }

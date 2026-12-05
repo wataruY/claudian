@@ -36,6 +36,7 @@ import { VIEW_TYPE_CLAUDIAN } from './core/types';
 import { ClaudianView } from './features/chat/ClaudianView';
 import { ConversationLifecycle } from './features/chat/conversation/ConversationLifecycle';
 import { InactiveSessionArchiver } from './features/chat/conversation/InactiveSessionArchiver';
+import { PendingInteractions } from './features/chat/pending/PendingInteractions';
 import {
   CLAUDIAN_TURN_ENDED_EVENT,
   type ClaudianAPI,
@@ -64,6 +65,7 @@ export default class ClaudianPlugin extends Plugin {
   private featureHost!: ClaudianFeatureHost;
   private chatHost!: ClaudianChatFeatureHost;
   private sessionRuntimes!: SessionRuntimePool;
+  private pendingInteractions!: PendingInteractions;
   private sessionMessaging!: SessionMessagingService;
   /** Experimental API for other plugins; see `ClaudianAPI`. */
   api!: ClaudianAPI;
@@ -175,6 +177,8 @@ export default class ClaudianPlugin extends Plugin {
         revealChat: (leaf, focus) => this.views.activateView(leaf, focus),
       }));
       this.addCommand(this.zenMode.createToggleHistoryCommand());
+      this.addCommand(this.pendingInteractions.createCommand());
+      this.pendingInteractions.mountStatusItem(this.addStatusBarItem());
 
       this.addCommand({
         id: 'copy-startup-diagnostics',
@@ -318,6 +322,7 @@ export default class ClaudianPlugin extends Plugin {
       onSessionSignal: (sessionId, signal) => {
         const event = toClaudianWorkspaceEvent(sessionId, signal);
         this.app.workspace.trigger(event.name, event.payload);
+        if (signal.type === 'interaction') this.pendingInteractions?.refresh();
       },
       onError: () => { new Notice('Session state could not be saved. It remains in memory.'); },
     });
@@ -354,6 +359,12 @@ export default class ClaudianPlugin extends Plugin {
       projects: domains.projects,
     });
     this.inactiveSessionArchiver = new InactiveSessionArchiver(this.chatHost);
+    this.pendingInteractions = new PendingInteractions({
+      app: this.app,
+      sessions: this.sessionRuntimes,
+      titleOf: id => this.chatHost.getConversationSummary(id)?.title ?? id,
+      reveal: id => this.views.openSession(id, { focus: true }),
+    });
   }
 
   /** Synchronously stops admission into domains that loading has built so far; idempotent. */

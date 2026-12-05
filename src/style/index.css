@@ -50,6 +50,7 @@
 /* Modals */
 @import url("./modals/fork-target.css");
 @import url("./modals/projects.css");
+@import url("./modals/pending-interactions.css");
 
 /* Settings */
 @import url("./settings/base.css");

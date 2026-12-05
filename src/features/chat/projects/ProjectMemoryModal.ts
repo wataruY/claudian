@@ -8,6 +8,7 @@ import {
   type ProjectMemoryReadResult,
   type ProjectRecord,
 } from '@/core/types';
+import { formatRelativeTime } from '@/features/chat/utils/formatRelativeTime';
 import { t } from '@/i18n/i18n';
 import { MarkdownRenderScope } from '@/shared/components/MarkdownRenderScope';
 import { AccessibleModal, setModalAccessibility } from '@/shared/modals/AccessibleModal';
@@ -468,14 +469,4 @@ function headingOffsets(markdown: string): number[] {
 /** Whether the memory holds anything beyond headings, such as the untouched template. */
 function hasBody(markdown: string): boolean {
   return markdown.split('\n').some(text => text.trim() !== '' && !ATX_HEADING.test(text));
-}
-
-function formatRelativeTime(timestamp: number, now: number): string {
-  const seconds = Math.round((timestamp - now) / 1000);
-  const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-  const abs = Math.abs(seconds);
-  if (abs < 60) return format.format(0, 'second');
-  if (abs < 3_600) return format.format(Math.round(seconds / 60), 'minute');
-  if (abs < 86_400) return format.format(Math.round(seconds / 3_600), 'hour');
-  return format.format(Math.round(seconds / 86_400), 'day');
 }
