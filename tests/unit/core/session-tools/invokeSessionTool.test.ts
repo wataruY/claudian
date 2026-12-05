@@ -24,7 +24,7 @@ function createPort() {
       sessionId: 'conv-2', title: 'Review', provider: 'codex', status: 'idle',
       content: '# Review', fromTurn: 0, toTurn: 0, totalTurns: 0,
     })),
-    askForm: vi.fn<(...args: [SessionToolAskFormArgs, AbortSignal]) => Promise<SessionToolAskFormResult>>(
+    askForm: vi.fn<(...args: [SessionToolAskFormArgs, AbortSignal, AbortSignal?]) => Promise<SessionToolAskFormResult>>(
       async () => ({ status: 'submitted', values: { ok: true } }),
     ),
   };
@@ -34,6 +34,20 @@ function createPort() {
 const allowed: ProviderToolPolicy = { kind: 'provider-default' };
 
 describe('invokeSessionTool', () => {
+  it('passes the native cancellation to askForm apart from the merged signal, and to no other tool', async () => {
+    const port = createPort();
+    const signal = new AbortController().signal;
+    const nativeCancel = new AbortController().signal;
+    const form = { components: [{ id: 'root', component: 'CheckBox', label: 'Proceed', value: { path: '/ok' } }] };
+
+    await invokeSessionTool('claudian_ask_user_form', form, { port, toolPolicy: allowed, signal, nativeCancel });
+    await invokeSessionTool('claudian_list_destinations', {}, { port, toolPolicy: allowed, signal, nativeCancel });
+
+    expect(port.askForm).toHaveBeenCalledWith(expect.anything(), signal, nativeCancel);
+    expect(port.list).toHaveBeenCalledWith(expect.anything(), signal);
+    expect(port.list.mock.calls[0]).toHaveLength(2);
+  });
+
   it('returns the destinations as JSON and passes decoded arguments with the calling run signal', async () => {
     const port = createPort();
     const signal = new AbortController().signal;
@@ -71,7 +85,7 @@ describe('invokeSessionTool', () => {
     const result = await invokeSessionTool('claudian_ask_user_form', args, { port, toolPolicy: allowed, signal });
 
     expect(result).toEqual({ isError: false, text: JSON.stringify({ status: 'submitted', values: { ok: true } }) });
-    expect(port.askForm).toHaveBeenCalledWith(args, signal);
+    expect(port.askForm).toHaveBeenCalledWith(args, signal, undefined);
   });
 
   it('reports an invalid form to the model without asking the user', async () => {

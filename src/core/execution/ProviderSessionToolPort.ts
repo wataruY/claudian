@@ -22,8 +22,12 @@ export interface ProviderSessionToolPort {
   list(args: SessionToolListDestinationsArgs, signal: AbortSignal): Promise<SessionToolDestinations>;
   send(args: SessionToolSendMessageArgs, signal: AbortSignal): Promise<SessionToolSendMessageResult>;
   read(args: SessionToolReadSessionArgs, signal: AbortSignal): Promise<SessionToolReadSessionResult>;
-  /** Blocks until the user submits or cancels the form, or the signal aborts. */
-  askForm(args: SessionToolAskFormArgs, signal: AbortSignal): Promise<SessionToolAskFormResult>;
+  /**
+   * Blocks until the user submits or cancels the form, or the signal aborts. `nativeCancel` is the
+   * part of `signal` that is the harness giving up on the call; the form then stays open and
+   * delivers the answer as a new user message. Any other abort of `signal` cancels the form.
+   */
+  askForm(args: SessionToolAskFormArgs, signal: AbortSignal, nativeCancel?: AbortSignal): Promise<SessionToolAskFormResult>;
 }
 
 /** Session tools are callable only under the default request policy, whatever the native approval mode. */

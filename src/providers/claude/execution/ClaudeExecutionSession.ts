@@ -843,6 +843,7 @@ ClaudeExecutionStrategySink {
           port: this.config.sessionTools,
           toolPolicy: owner?.toolPolicy,
           signal: controller.signal,
+          nativeCancel: signal,
         });
       } finally {
         for (const source of signals) source.removeEventListener('abort', abort);

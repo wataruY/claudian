@@ -18,6 +18,11 @@ export interface SessionToolInvocation {
   readonly toolPolicy: ProviderToolPolicy | undefined;
   /** Signal of the run that owns the native call, merged with any native cancellation. */
   readonly signal: AbortSignal;
+  /**
+   * The native call's own cancellation (the harness timed out or disconnected), a part of `signal`.
+   * Only `askForm` receives it, so a form can outlive the call; absent when the transport has none.
+   */
+  readonly nativeCancel?: AbortSignal;
 }
 
 const DENIED = 'Session tools are only available in Claudian main chat sessions with the default tool policy.';
@@ -29,7 +34,7 @@ export async function invokeSessionTool(
   args: unknown,
   invocation: SessionToolInvocation,
 ): Promise<SessionToolResult> {
-  const { port, toolPolicy, signal } = invocation;
+  const { port, toolPolicy, signal, nativeCancel } = invocation;
   if (!port || !isSessionToolPolicyAllowed(toolPolicy)) return toolError(DENIED);
   const decoded = decodeSessionToolCall(name, args);
   if (!decoded.ok) return toolError(decoded.error);
@@ -40,7 +45,7 @@ export async function invokeSessionTool(
     const value = call.tool === TOOL_CLAUDIAN_LIST_DESTINATIONS ? await port.list(call.args, signal)
       : call.tool === TOOL_CLAUDIAN_SEND_MESSAGE ? await port.send(call.args, signal)
         : call.tool === TOOL_CLAUDIAN_READ_SESSION ? await port.read(call.args, signal)
-          : await port.askForm(call.args, signal);
+          : await port.askForm(call.args, signal, nativeCancel);
     return { isError: false, text: JSON.stringify(value) };
   } catch (error) {
     if (signal.aborted) return toolError(CANCELLED);

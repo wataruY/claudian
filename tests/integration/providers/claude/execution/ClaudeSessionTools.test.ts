@@ -198,6 +198,43 @@ describe('Claude session tools', () => {
     }
   });
 
+  it.each(['harness cancels the call', 'run is interrupted'] as const)('hands askForm the native cancellation apart from the run when the %s', async cause => {
+    const end = deferred<unknown>();
+    const formTool = tool('form');
+    formTool.message.content[0].name = 'mcp__claudian_sessions__claudian_ask_user_form';
+    sdk.setMockMessages([formTool, end.promise], { appendResult: false });
+    const entered = deferred<{ signal: AbortSignal; nativeCancel: AbortSignal | undefined }>();
+    const askForm = vi.fn((_args, signal: AbortSignal, nativeCancel?: AbortSignal) => {
+      entered.resolve({ signal, nativeCancel });
+      return new Promise<never>(() => undefined);
+    });
+    const bound = await session({ list: vi.fn(), send: vi.fn(), read: vi.fn(), askForm });
+    const outputs: unknown[] = [];
+    const run = bound.execute(request());
+    const consume = (async () => { for await (const event of run.events) outputs.push(event); })();
+    let client: Client | undefined;
+    try {
+      await until(() => outputs.some(event => (event as { type: string }).type === 'tool_started'));
+      client = await connect();
+      const nativeAbort = new AbortController();
+      void client.callTool({
+        name: 'claudian_ask_user_form',
+        arguments: { components: [{ id: 'root', component: 'CheckBox', label: 'Proceed', value: { path: '/ok' } }] },
+        _meta: { 'claudecode/toolUseId': 'form' },
+      }, undefined, { signal: nativeAbort.signal }).catch(() => undefined);
+      const { signal, nativeCancel } = await entered.promise;
+      expect(nativeCancel).toBeDefined();
+      expect(nativeCancel!.aborted).toBe(false);
+      if (cause === 'harness cancels the call') nativeAbort.abort();
+      else bound.cancel();
+      await until(() => signal.aborted);
+      expect(nativeCancel!.aborted).toBe(cause === 'harness cancels the call');
+    } finally {
+      end.resolve(result); await consume;
+      await client?.close(); await bound.dispose();
+    }
+  });
+
   it.each(['complete', 'interrupt', 'release'] as const)('revokes original call ownership on %s and never lends a newer run to late children', async finish => {
     const end = deferred<unknown>();
     sdk.setMockMessages([tool('old'), end.promise], { appendResult: false });
