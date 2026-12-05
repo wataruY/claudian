@@ -6,7 +6,7 @@ import { type AskFormSurface, createAskFormSurface } from '@/core/session-tools/
 import { TOOL_ASK_USER_QUESTION } from '@/core/tools/toolNames';
 import type { ApprovalDecision, AskUserAnswers, ToolCallInfo } from '@/core/types';
 import { askOptionValue, parseAskUserQuestions, validateAskUserAnswers } from '@/features/chat/interactions/askUserQuestions';
-import { type AskFormMarkdown, InlineA2UIForm } from '@/features/chat/interactions/InlineA2UIForm';
+import { type AskFormHost, InlineA2UIForm } from '@/features/chat/interactions/InlineA2UIForm';
 import { type InlineActionPicker, type InlineAskQuestionConfig, InlineAskUserQuestion } from '@/features/chat/interactions/InlineAskUserQuestion';
 import { QuestionInteractionState } from '@/features/chat/interactions/QuestionInteractionState';
 import { setToolIcon } from '@/features/chat/rendering/tools/toolContentPrimitives';
@@ -36,8 +36,8 @@ export interface SessionInteractionsDeps {
   onBeforeShow?(): (() => void) | void;
   /** A request became pending, or stopped pending however it ended. */
   onPendingChanged?(interactionId: string, pending: boolean): void;
-  /** Renders the Markdown a form carries (descriptions, vault embeds) through the chat's own renderer. */
-  readonly markdown?: AskFormMarkdown;
+  /** What forms need from the chat: its Markdown renderer (descriptions, vault embeds) and the vault's tags. */
+  readonly formHost?: AskFormHost;
 }
 
 export interface PendingInteractionOption {
@@ -404,7 +404,7 @@ export class SessionInteractions {
     this.#restorePresentation = this.deps.onBeforeShow?.();
     const inline = entry.kind === 'form'
       ? new InlineA2UIForm(parent, entry.form, entry.surface, result => this.#answerForm(id, entry, result),
-        entry.life.phase === 'attached' ? undefined : t('chat.form.detachedNote'), this.deps.markdown)
+        entry.life.phase === 'attached' ? undefined : t('chat.form.detachedNote'), this.deps.formHost)
       : new InlineAskUserQuestion(parent, entry.input,
         result => this.#finish(id, entry, result), undefined,
         { ...entry.config, state: entry.state, ...(entry.kind === 'approval' && !entry.config?.actionPicker ? { headerEl: createApprovalHeader(parent, entry.approval) } : {}) });

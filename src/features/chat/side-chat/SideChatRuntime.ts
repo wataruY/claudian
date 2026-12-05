@@ -16,6 +16,7 @@ import { buildChatExecutionConfiguration, resolveChatSystemInstructions } from '
 import { deliverAsyncQuestion } from '@/features/chat/interactions/asyncQuestionDelivery';
 import { createInteractionPromptPort } from '@/features/chat/interactions/interactionPromptPort';
 import { SessionInteractions } from '@/features/chat/interactions/SessionInteractions';
+import { vaultTagCounts } from '@/features/chat/interactions/vaultTags';
 import { MessageRenderer } from '@/features/chat/rendering/MessageRenderer';
 import { SubagentManager } from '@/features/chat/rendering/subagents/SubagentManager';
 import { SideChatCommandSubmission } from '@/features/chat/side-chat/SideChatCommandSubmission';
@@ -122,9 +123,10 @@ export class SideChatRuntime {
     this.#prompts = new SessionInteractions({
       getPromptParentEl: () => this.#presentation?.getPromptParentEl() ?? null,
       onBeforeShow: () => this.#stream.hideWaitingIndicators(),
-      markdown: {
+      formHost: {
         render: (el, markdown) => { void this.renderer?.renderContent(el, markdown); },
         release: container => this.renderer?.releaseContent(container),
+        vaultTags: () => vaultTagCounts(deps.plugin.app),
       },
     });
     this.#prompts.subscribe(() => this.state.setActionRequired(this.#prompts.pendingCount > 0, this.#prompts.pendingCount));

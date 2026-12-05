@@ -14,6 +14,7 @@ import type { BuiltInCommandController } from '@/features/chat/input/BuiltInComm
 import type { ComposerSelections } from '@/features/chat/input/ComposerSelections';
 import { InputController } from '@/features/chat/input/InputController';
 import { SessionInteractions } from '@/features/chat/interactions/SessionInteractions';
+import { vaultTagCounts } from '@/features/chat/interactions/vaultTags';
 import { LinkedContentController, type LinkedContentControllerOptions } from '@/features/chat/linked-content';
 import type { MessageRenderer } from '@/features/chat/rendering/MessageRenderer';
 import { AsyncSubagentHistoryRecovery } from '@/features/chat/rendering/subagents/AsyncSubagentHistoryRecovery';
@@ -152,9 +153,10 @@ export class SessionModel {
       getPromptParentEl: () => this.presentation?.getPromptParentEl() ?? null,
       getSuppressedEl: () => this.presentation?.getSuppressedEl() ?? null,
       onBeforeShow: () => this.streamController.hideWaitingIndicators(),
-      markdown: {
+      formHost: {
         render: (el, markdown) => { void this.presentation?.renderer.renderContent(el, markdown); },
         release: container => this.presentation?.renderer.releaseContent(container),
+        vaultTags: () => vaultTagCounts(plugin.app),
       },
       onPendingChanged: (interactionId, pending) => session.signal({ type: 'interaction', interactionId, pending }),
     });

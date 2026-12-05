@@ -21,11 +21,14 @@ interface FormField {
   revealed: boolean;
 }
 
-/** Renders Markdown the agent wrote (text and vault embeds) into an element, and drops those renders again. */
-export interface AskFormMarkdown {
+/** What the form needs from the chat around it: Markdown rendering and the vault's tags. */
+export interface AskFormHost {
+  /** Renders Markdown the agent wrote (text and vault embeds) into an element. */
   render(el: HTMLElement, markdown: string): void;
   /** Releases every render at or inside `container`. */
   release(container: HTMLElement): void;
+  /** The vault's tags (without '#') with the number of notes using each. */
+  vaultTags(): ReadonlyMap<string, number>;
 }
 
 const asString = (value: unknown): string => (typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : '');
@@ -50,8 +53,8 @@ export class InlineA2UIForm {
     private readonly onDone: (result: SessionToolAskFormResult) => void,
     /** Shown under the title, e.g. that the answer will go as a new message. */
     private readonly note?: string,
-    /** Without it, descriptions show as plain text. */
-    private readonly markdown?: AskFormMarkdown,
+    /** Without it, descriptions show as plain text and tag completion offers only the agent's suggestions. */
+    private readonly host?: AskFormHost,
   ) {
     this.containerEl = containerEl;
     this.boundKeyDown = event => {
@@ -109,7 +112,7 @@ export class InlineA2UIForm {
   /** Drops only this view; the data and the pending request stay with the session's surface. */
   disposePresentation(): void {
     this.rootEl?.removeEventListener('keydown', this.boundKeyDown);
-    if (this.rootEl) this.markdown?.release(this.rootEl);
+    if (this.rootEl) this.host?.release(this.rootEl);
     this.rootEl?.remove();
     this.rootEl = null;
     this.containerEl = null;
@@ -209,7 +212,7 @@ export class InlineA2UIForm {
   }
 
   #renderMarkdown(el: HTMLElement, markdown: string): void {
-    if (this.markdown) this.markdown.render(el, markdown);
+    if (this.host) this.host.render(el, markdown);
     else el.setText(markdown);
   }
 

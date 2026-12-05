@@ -36,23 +36,24 @@ const FORM: SessionToolAskFormArgs = {
   data: { env: ['staging'] },
 };
 
-/** A stand-in for the chat's Markdown renderer that records what it was given and what was released. */
-function fakeMarkdown() {
+/** A stand-in for the chat around the form: records what its Markdown renderer was given and released, and serves vault tags. */
+function fakeHost(tags: Record<string, number> = {}) {
   const rendered: { el: HTMLElement; markdown: string }[] = [];
   const released: HTMLElement[] = [];
   return {
     rendered,
     released,
-    markdown: {
+    host: {
+      vaultTags: () => new Map(Object.entries(tags)),
       render: (el: HTMLElement, markdown: string) => { rendered.push({ el, markdown }); el.setText(`[md] ${markdown}`); },
       release: (container: HTMLElement) => { released.push(container); },
     },
   };
 }
 
-function open(form: SessionToolAskFormArgs = FORM, signal?: AbortSignal, markdown?: ReturnType<typeof fakeMarkdown>['markdown']) {
+function open(form: SessionToolAskFormArgs = FORM, signal?: AbortSignal, host?: ReturnType<typeof fakeHost>['host']) {
   const parent = document.body.createDiv();
-  const prompts = new SessionInteractions({ getPromptParentEl: () => parent, markdown });
+  const prompts = new SessionInteractions({ getPromptParentEl: () => parent, formHost: host });
   const result = prompts.askForm('form-1', form, signal);
   const region = within(parent).getByRole('region', { name: form.title ?? t('chat.form.title') });
   return { parent, prompts, result, region };
@@ -390,13 +391,13 @@ describe('A2UI form after the harness gives up on the call', () => {
 
 describe('A2UI form Markdown descriptions', () => {
   it('shows an Explained description above its child and writes the child\'s answer', async () => {
-    const md = fakeMarkdown();
+    const md = fakeHost();
     const { prompts, result, region } = open({
       components: [
         { id: 'root', component: 'Explained', child: 'ok', description: 'Look at ![[shot.png]]' },
         { id: 'ok', component: 'CheckBox', label: 'Looks fine', value: { path: '/ok' } },
       ],
-    }, undefined, md.markdown);
+    }, undefined, md.host);
 
     expect(md.rendered.map(item => item.markdown)).toEqual(['Look at ![[shot.png]]']);
     const description = md.rendered[0].el;
@@ -411,13 +412,13 @@ describe('A2UI form Markdown descriptions', () => {
   });
 
   it('renders a description again when the data it reads changes', () => {
-    const md = fakeMarkdown();
+    const md = fakeHost();
     const { prompts, region } = open({
       components: [
         { id: 'root', component: 'Explained', child: 'name', description: { call: 'formatString', args: { value: 'Hello ${/name}' } } },
         { id: 'name', component: 'TextField', label: 'Name', value: { path: '/name' } },
       ],
-    }, undefined, md.markdown);
+    }, undefined, md.host);
 
     fireEvent.input(within(region).getByRole('textbox', { name: 'Name' }), { target: { value: 'orca' } });
     expect(md.rendered.map(item => item.markdown)).toEqual(['Hello ', 'Hello orca']);
@@ -425,13 +426,13 @@ describe('A2UI form Markdown descriptions', () => {
   });
 
   it('releases what it rendered when the presentation is dropped', () => {
-    const md = fakeMarkdown();
+    const md = fakeHost();
     const { parent, prompts } = open({
       components: [
         { id: 'root', component: 'Explained', child: 'ok', description: 'Hi' },
         { id: 'ok', component: 'CheckBox', label: 'OK', value: { path: '/ok' } },
       ],
-    }, undefined, md.markdown);
+    }, undefined, md.host);
     const root = parent.querySelector<HTMLElement>('.claudian-a2ui-form')!;
 
     prompts.detachPresentation();
@@ -454,8 +455,8 @@ describe('A2UI form Markdown descriptions', () => {
   };
 
   it('renders options with descriptions as cards that are chosen by clicking anywhere on them', async () => {
-    const md = fakeMarkdown();
-    const { prompts, result, region } = open(OPTIONS, undefined, md.markdown);
+    const md = fakeHost();
+    const { prompts, result, region } = open(OPTIONS, undefined, md.host);
 
     expect(md.rendered.map(item => item.markdown).sort()).toEqual(['![[grid.png]] Even columns', 'One per row']);
     expect(within(region).queryAllByRole('button', { name: /Grid|List/ })).toHaveLength(0);
@@ -473,8 +474,8 @@ describe('A2UI form Markdown descriptions', () => {
   });
 
   it('releases the option descriptions when the presentation is dropped', () => {
-    const md = fakeMarkdown();
-    const { parent, prompts } = open(OPTIONS, undefined, md.markdown);
+    const md = fakeHost();
+    const { parent, prompts } = open(OPTIONS, undefined, md.host);
     const root = parent.querySelector<HTMLElement>('.claudian-a2ui-form')!;
 
     prompts.detachPresentation();
