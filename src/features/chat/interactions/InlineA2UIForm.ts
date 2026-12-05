@@ -282,14 +282,15 @@ export class InlineA2UIForm {
 
   #renderChoicePicker(parentEl: HTMLElement, binder: Binder, componentId: string): void {
     const { variant, displayStyle } = binder.snapshot;
-    const options = (binder.snapshot.options as readonly { label: unknown; value: string }[] | undefined) ?? [];
+    const options = (binder.snapshot.options as readonly { label: unknown; value: string; description?: unknown }[] | undefined) ?? [];
     const multiple = variant === 'multipleSelection';
-    const chips = displayStyle === 'chips';
+    const cards = options.some(option => typeof option.description === 'string');
+    const chips = displayStyle === 'chips' && !cards;
     const id = `claudian-a2ui-${fieldSequence++}`;
     const fieldsetEl = parentEl.createEl('fieldset', { cls: 'claudian-a2ui-field claudian-a2ui-choices', attr: { 'aria-describedby': `${id}-error` } });
     const legendEl = fieldsetEl.createEl('legend', { cls: 'claudian-a2ui-label' });
-    const optionsEl = fieldsetEl.createDiv({ cls: chips ? 'claudian-a2ui-chips' : 'claudian-a2ui-options' });
-    const controls: { value: string; el: HTMLInputElement | HTMLButtonElement }[] = [];
+    const optionsEl = fieldsetEl.createDiv({ cls: chips ? 'claudian-a2ui-chips' : cards ? 'claudian-a2ui-options has-descriptions' : 'claudian-a2ui-options' });
+    const controls: { value: string; el: HTMLInputElement | HTMLButtonElement; cardEl?: HTMLElement }[] = [];
     const choose = (value: string, on: boolean) => {
       const current = new Set(multiple ? asStrings(binder.snapshot.value) : []);
       if (on) current.add(value);
@@ -303,6 +304,18 @@ export class InlineA2UIForm {
         const el = optionsEl.createEl('button', { cls: 'claudian-a2ui-chip', text: asString(option.label), attr: { type: 'button' } });
         controls.push({ value: option.value, el });
         el.addEventListener('click', () => choose(option.value, !asStrings(binder.snapshot.value).includes(option.value) || !multiple));
+      } else if (cards) {
+        const cardEl = optionsEl.createEl('label', { cls: 'claudian-a2ui-option-card' });
+        const el = cardEl.createEl('input', { attr: { type: multiple ? 'checkbox' : 'radio', name: id, value: option.value } });
+        const titleEl = cardEl.createSpan({ cls: 'claudian-a2ui-option-title', text: asString(option.label), attr: { id: `${id}-${controls.length}` } });
+        el.setAttribute('aria-labelledby', titleEl.id);
+        if (typeof option.description === 'string' && option.description !== '') {
+          const descriptionEl = cardEl.createDiv({ cls: 'claudian-a2ui-option-description', attr: { id: `${titleEl.id}-description` } });
+          el.setAttribute('aria-describedby', descriptionEl.id);
+          this.#renderMarkdown(descriptionEl, option.description);
+        }
+        controls.push({ value: option.value, el, cardEl });
+        el.addEventListener('change', () => choose(option.value, el.checked));
       } else {
         const labelEl = optionsEl.createEl('label', { cls: 'claudian-a2ui-check' });
         const el = labelEl.createEl('input', { attr: { type: multiple ? 'checkbox' : 'radio', name: id, value: option.value } });
@@ -315,9 +328,10 @@ export class InlineA2UIForm {
     this.#watchField(binder, controls[0]?.el ?? fieldsetEl, this.#errorsEl(fieldsetEl, id), (props) => {
       this.#setLabel(legendEl, fieldsetEl, props.label, componentId);
       const selected = new Set(asStrings(props.value));
-      for (const { value, el } of controls) {
+      for (const { value, el, cardEl } of controls) {
         if (el instanceof HTMLButtonElement) el.setAttribute('aria-pressed', String(selected.has(value)));
         else el.checked = selected.has(value);
+        cardEl?.classList.toggle('is-selected', selected.has(value));
       }
     });
   }

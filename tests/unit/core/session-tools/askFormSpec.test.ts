@@ -97,6 +97,20 @@ describe('claudian_ask_user_form decoding', () => {
     });
   });
 
+  describe('ChoicePicker option descriptions', () => {
+    const picker = (options: unknown[]) => withComponents([
+      { id: 'root', component: 'ChoicePicker', label: 'Pick', value: { path: '/pick' }, options },
+    ]);
+
+    it('accepts a string description', () => {
+      expect(decode(picker([{ label: 'A', value: 'a', description: 'Shown as ![[a.png]]' }, { label: 'B', value: 'b' }])).ok).toBe(true);
+    });
+
+    it('rejects a description that is not a string', () => {
+      expect(errorOf(picker([{ label: 'A', value: 'a', description: { path: '/x' } }]))).toMatch(/description.*string/i);
+    });
+  });
+
   it('rejects duplicate ids', () => {
     expect(errorOf(withComponents([
       { id: 'root', component: 'Column', children: ['c'] },

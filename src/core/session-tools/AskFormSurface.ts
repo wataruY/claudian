@@ -103,12 +103,24 @@ function unsupportedUse(args: SessionToolAskFormArgs): string | undefined {
         return `${label}: "value" must be a binding like {"path": "/key"} below the root, so the answer reaches the data model.`;
       }
     }
+    const undescribed = nonStringDescription(component);
+    if (undescribed !== undefined) {
+      return `${label}: option ${JSON.stringify(undescribed)} has a "description" that is not a string; it must be a Markdown string.`;
+    }
     const pattern = unsafeRegexPattern(component.checks);
     if (pattern !== undefined) {
       return `${label}: the regex check pattern ${JSON.stringify(pattern)} is invalid or unsafe (no backreferences or nested repetition).`;
     }
   }
   return undefined;
+}
+
+/** The value of the first ChoicePicker option whose `description` is present but not a string. */
+function nonStringDescription(component: AskFormComponent): string | undefined {
+  if (component.component !== 'ChoicePicker' || !Array.isArray(component.options)) return undefined;
+  const option = (component.options as readonly Record<string, unknown>[])
+    .find(candidate => candidate.description !== undefined && typeof candidate.description !== 'string');
+  return option === undefined ? undefined : String(option.value);
 }
 
 /** The first `regex` call pattern within `value` that web_core could never evaluate, found at any depth. */

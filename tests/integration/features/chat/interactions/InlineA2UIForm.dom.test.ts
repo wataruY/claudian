@@ -439,4 +439,46 @@ describe('A2UI form Markdown descriptions', () => {
     expect(parent.querySelector('.claudian-a2ui-form')).toBeNull();
     prompts.dismissAll();
   });
+
+  const OPTIONS: SessionToolAskFormArgs = {
+    components: [
+      {
+        id: 'root', component: 'ChoicePicker', label: 'Layout', variant: 'multipleSelection', displayStyle: 'chips',
+        value: { path: '/layout' },
+        options: [
+          { label: 'Grid', value: 'grid', description: '![[grid.png]] Even columns' },
+          { label: 'List', value: 'list', description: 'One per row' },
+        ],
+      },
+    ],
+  };
+
+  it('renders options with descriptions as cards that are chosen by clicking anywhere on them', async () => {
+    const md = fakeMarkdown();
+    const { prompts, result, region } = open(OPTIONS, undefined, md.markdown);
+
+    expect(md.rendered.map(item => item.markdown).sort()).toEqual(['![[grid.png]] Even columns', 'One per row']);
+    expect(within(region).queryAllByRole('button', { name: /Grid|List/ })).toHaveLength(0);
+    const cards = region.querySelectorAll('label.claudian-a2ui-option-card');
+    expect(cards).toHaveLength(2);
+
+    fireEvent.click(md.rendered.find(item => item.markdown === 'One per row')!.el);
+    fireEvent.click(within(region).getByRole('checkbox', { name: 'Grid' }));
+    expect(within(region).getByRole('checkbox', { name: 'List' })).toHaveProperty('checked', true);
+    expect(cards[0].classList.contains('is-selected')).toBe(true);
+
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { layout: ['grid', 'list'] } });
+    prompts.dismissAll();
+  });
+
+  it('releases the option descriptions when the presentation is dropped', () => {
+    const md = fakeMarkdown();
+    const { parent, prompts } = open(OPTIONS, undefined, md.markdown);
+    const root = parent.querySelector<HTMLElement>('.claudian-a2ui-form')!;
+
+    prompts.detachPresentation();
+    expect(md.released).toContain(root);
+    prompts.dismissAll();
+  });
 });
