@@ -1,9 +1,24 @@
 /* A2UI form - inline form the agent composes; the container reuses the ask-question frame */
 
-.claudian-a2ui-form-body {
+/* A tall form scrolls inside itself so the chat log and the actions stay reachable. */
+.claudian-a2ui-form {
   display: flex;
   flex-direction: column;
+  max-height: 60vh;
+}
+
+.claudian-a2ui-form > :not(.claudian-a2ui-form-body) {
+  flex: none;
+}
+
+.claudian-a2ui-form-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px 12px;
 }
 
