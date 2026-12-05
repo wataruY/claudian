@@ -140,6 +140,7 @@ describe('A2UI form prompt', () => {
 
     expect(prompts.listPending()).toEqual([{
       interactionId: 'form-1', kind: 'form', questions: [], form: { title: 'Deploy options', componentCount: FORM.components.length },
+      since: expect.any(Number), label: 'Deploy options',
     }]);
     await expect(prompts.answer('form-1', { any: 'thing' })).rejects.toThrow(/form/);
     expect(prompts.pendingCount).toBe(1);
@@ -352,5 +353,23 @@ describe('A2UI form after the harness gives up on the call', () => {
     submit(region());
     await waitFor(() => expect(prompts.pendingCount).toBe(0));
     expect(sent).toHaveLength(2);
+  });
+
+  it('stops blocking the session once detached, while still counting as pending until it is answered', async () => {
+    let finishSend!: () => void;
+    const { prompts, region, harnessGivesUp } = openLate(() => new Promise<void>(resolve => { finishSend = resolve; }));
+    expect(prompts.blockingCount).toBe(1);
+
+    harnessGivesUp();
+    expect(prompts.pendingCount).toBe(1);
+    expect(prompts.blockingCount).toBe(0);
+
+    fireEvent.input(within(region()).getByRole('textbox', { name: 'Release name' }), { target: { value: 'orca' } });
+    submit(region());
+    // Delivering is the same wait as detached, with a send in flight.
+    expect(prompts.blockingCount).toBe(0);
+    expect(prompts.pendingCount).toBe(1);
+    finishSend();
+    await waitFor(() => expect(prompts.pendingCount).toBe(0));
   });
 });

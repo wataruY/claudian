@@ -250,6 +250,22 @@
       "detachedNote": "Diese Anfrage ist abgelaufen. Deine Antwort wird als neue Nachricht gesendet.",
       "sendFailed": "Die Antwort konnte nicht gesendet werden: {error}"
     },
+    "pending": {
+      "pagerLabel": "Offene Anfragen",
+      "previous": "Vorherige Anfrage",
+      "next": "Nächste Anfrage",
+      "position": "{current}/{total}",
+      "command": "Offene Anfragen anzeigen",
+      "placeholder": "Zu einer offenen Anfrage springen",
+      "empty": "Keine offenen Anfragen",
+      "statusBar": "{count} offen",
+      "statusBarLabel": "{count} offene Anfragen. Liste öffnen.",
+      "kind": {
+        "approval": "Freigabe",
+        "question": "Frage",
+        "form": "Formular"
+      }
+    },
     "tools": {
       "calls": "Werkzeugaufrufe",
       "output": "Ausgabe",
@@ -690,7 +706,8 @@
       "commandReplace": "Aktuelle Unterhaltung ersetzen",
       "commandClose": "Aktuellen Tab schließen",
       "commandRename": "Aktuellen Tab umbenennen",
-      "commandReopen": "Geschlossenen Tab wieder öffnen"
+      "commandReopen": "Geschlossenen Tab wieder öffnen",
+      "needsInputCount": "{count} Anfragen warten auf deine Eingabe"
     },
     "projects": {
       "header": "Projekte",

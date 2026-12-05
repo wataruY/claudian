@@ -250,6 +250,22 @@
       "detachedNote": "このリクエストはタイムアウトしました。回答は新しいメッセージとして送信されます。",
       "sendFailed": "回答を送信できませんでした: {error}"
     },
+    "pending": {
+      "pagerLabel": "保留中のリクエスト",
+      "previous": "前のリクエスト",
+      "next": "次のリクエスト",
+      "position": "{current}/{total}",
+      "command": "保留中のリクエストを表示",
+      "placeholder": "保留中のリクエストへ移動",
+      "empty": "保留中のリクエストはありません",
+      "statusBar": "保留 {count} 件",
+      "statusBarLabel": "保留中のリクエスト {count} 件。一覧を開きます。",
+      "kind": {
+        "approval": "承認",
+        "question": "質問",
+        "form": "フォーム"
+      }
+    },
     "tools": {
       "calls": "ツール呼び出し",
       "output": "出力",
@@ -690,7 +706,8 @@
       "commandReplace": "現在の会話を置き換える",
       "commandClose": "現在のタブを閉じる",
       "commandRename": "現在のタブ名を変更",
-      "commandReopen": "閉じたタブを再度開く"
+      "commandReopen": "閉じたタブを再度開く",
+      "needsInputCount": "{count} 件のリクエストが入力待ちです"
     },
     "projects": {
       "header": "プロジェクト",

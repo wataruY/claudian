@@ -250,6 +250,22 @@
       "detachedNote": "Este pedido expirou. A sua resposta será enviada como uma nova mensagem.",
       "sendFailed": "Não foi possível enviar a resposta: {error}"
     },
+    "pending": {
+      "pagerLabel": "Solicitações pendentes",
+      "previous": "Solicitação anterior",
+      "next": "Próxima solicitação",
+      "position": "{current}/{total}",
+      "command": "Mostrar solicitações pendentes",
+      "placeholder": "Ir para uma solicitação pendente",
+      "empty": "Nenhuma solicitação pendente",
+      "statusBar": "{count} pendentes",
+      "statusBarLabel": "{count} solicitações pendentes. Abrir a lista.",
+      "kind": {
+        "approval": "Aprovação",
+        "question": "Pergunta",
+        "form": "Formulário"
+      }
+    },
     "tools": {
       "calls": "Chamadas de ferramentas",
       "output": "Saída",
@@ -690,7 +706,8 @@
       "commandReplace": "Substituir conversa atual",
       "commandClose": "Fechar aba atual",
       "commandRename": "Renomear aba atual",
-      "commandReopen": "Reabrir aba fechada"
+      "commandReopen": "Reabrir aba fechada",
+      "needsInputCount": "{count} solicitações precisam da sua resposta"
     },
     "projects": {
       "header": "Projetos",

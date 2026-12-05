@@ -84,6 +84,19 @@ export class InlineA2UIForm {
     if (this.rootEl) this.rootEl.hidden = !visible;
   }
 
+  get element(): HTMLElement | null { return this.rootEl; }
+
+  hasFocus(): boolean {
+    return !!this.rootEl?.contains(this.rootEl.ownerDocument.activeElement);
+  }
+
+  /** Takes keyboard focus on the first control, as the form does when it first appears. */
+  focus(): void {
+    if (!this.rootEl || this.rootEl.hidden) return;
+    this.rootEl.querySelector<HTMLElement>('input, textarea, select, button')?.focus();
+    this.rootEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
   /** Drops only this view; the data and the pending request stay with the session's surface. */
   disposePresentation(): void {
     this.rootEl?.removeEventListener('keydown', this.boundKeyDown);

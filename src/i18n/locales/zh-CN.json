@@ -250,6 +250,22 @@
       "detachedNote": "此请求已超时。你的回答将作为新消息发送。",
       "sendFailed": "无法发送回答: {error}"
     },
+    "pending": {
+      "pagerLabel": "待处理请求",
+      "previous": "上一个请求",
+      "next": "下一个请求",
+      "position": "{current}/{total}",
+      "command": "显示待处理请求",
+      "placeholder": "跳转到待处理请求",
+      "empty": "没有待处理请求",
+      "statusBar": "{count} 个待处理",
+      "statusBarLabel": "{count} 个待处理请求。打开列表。",
+      "kind": {
+        "approval": "审批",
+        "question": "问题",
+        "form": "表单"
+      }
+    },
     "tools": {
       "calls": "工具调用",
       "output": "输出",
@@ -690,7 +706,8 @@
       "commandReplace": "替换当前对话",
       "commandClose": "关闭当前标签页",
       "commandRename": "重命名当前标签页",
-      "commandReopen": "重新打开已关闭的标签页"
+      "commandReopen": "重新打开已关闭的标签页",
+      "needsInputCount": "{count} 个请求需要你输入"
     },
     "projects": {
       "header": "项目",

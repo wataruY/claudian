@@ -153,6 +153,19 @@ export class InlineAskUserQuestion {
     if (this.rootEl) this.rootEl.hidden = !visible;
   }
 
+  get element(): HTMLElement | null { return this.rootEl; }
+
+  hasFocus(): boolean {
+    return !!this.rootEl?.contains(this.rootEl.ownerDocument.activeElement);
+  }
+
+  /** Takes keyboard focus, as the prompt does when it first appears. */
+  focus(): void {
+    if (!this.rootEl || this.rootEl.hidden) return;
+    this.rootEl.focus();
+    this.rootEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
   /** Drops only this view. The request, drafts and submission continue in session state. */
   disposePresentation(): void {
     this.rootEl?.removeEventListener('keydown', this.boundKeyDown);

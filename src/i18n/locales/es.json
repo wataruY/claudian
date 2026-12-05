@@ -250,6 +250,22 @@
       "detachedNote": "Esta solicitud caducó. Tu respuesta se enviará como un mensaje nuevo.",
       "sendFailed": "No se pudo enviar la respuesta: {error}"
     },
+    "pending": {
+      "pagerLabel": "Solicitudes pendientes",
+      "previous": "Solicitud anterior",
+      "next": "Solicitud siguiente",
+      "position": "{current}/{total}",
+      "command": "Mostrar solicitudes pendientes",
+      "placeholder": "Ir a una solicitud pendiente",
+      "empty": "No hay solicitudes pendientes",
+      "statusBar": "{count} pendientes",
+      "statusBarLabel": "{count} solicitudes pendientes. Abrir la lista.",
+      "kind": {
+        "approval": "Aprobación",
+        "question": "Pregunta",
+        "form": "Formulario"
+      }
+    },
     "tools": {
       "calls": "Llamadas a herramientas",
       "output": "Salida",
@@ -690,7 +706,8 @@
       "commandReplace": "Reemplazar conversación actual",
       "commandClose": "Cerrar pestaña actual",
       "commandRename": "Cambiar nombre de la pestaña actual",
-      "commandReopen": "Reabrir pestaña cerrada"
+      "commandReopen": "Reabrir pestaña cerrada",
+      "needsInputCount": "{count} solicitudes requieren tu intervención"
     },
     "projects": {
       "header": "Proyectos",

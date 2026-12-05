@@ -250,6 +250,22 @@
       "detachedNote": "이 요청은 시간 초과되었습니다. 답변은 새 메시지로 전송됩니다.",
       "sendFailed": "답변을 보내지 못했습니다: {error}"
     },
+    "pending": {
+      "pagerLabel": "대기 중인 요청",
+      "previous": "이전 요청",
+      "next": "다음 요청",
+      "position": "{current}/{total}",
+      "command": "대기 중인 요청 보기",
+      "placeholder": "대기 중인 요청으로 이동",
+      "empty": "대기 중인 요청이 없습니다",
+      "statusBar": "대기 {count}건",
+      "statusBarLabel": "대기 중인 요청 {count}건. 목록을 엽니다.",
+      "kind": {
+        "approval": "승인",
+        "question": "질문",
+        "form": "양식"
+      }
+    },
     "tools": {
       "calls": "도구 호출",
       "output": "출력",
@@ -690,7 +706,8 @@
       "commandReplace": "현재 대화 바꾸기",
       "commandClose": "현재 탭 닫기",
       "commandRename": "현재 탭 이름 바꾸기",
-      "commandReopen": "닫은 탭 다시 열기"
+      "commandReopen": "닫은 탭 다시 열기",
+      "needsInputCount": "{count}건의 요청이 입력을 기다립니다"
     },
     "projects": {
       "header": "프로젝트",

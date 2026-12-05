@@ -250,6 +250,22 @@
       "detachedNote": "This request timed out. Your answer will be sent as a new message.",
       "sendFailed": "Could not send the answer: {error}"
     },
+    "pending": {
+      "pagerLabel": "Pending requests",
+      "previous": "Previous request",
+      "next": "Next request",
+      "position": "{current}/{total}",
+      "command": "Show pending requests",
+      "placeholder": "Jump to a pending request",
+      "empty": "No pending requests",
+      "statusBar": "{count} pending",
+      "statusBarLabel": "{count} pending requests. Open the list.",
+      "kind": {
+        "approval": "Approval",
+        "question": "Question",
+        "form": "Form"
+      }
+    },
     "tools": {
       "calls": "Tool calls",
       "output": "Output",
@@ -690,7 +706,8 @@
       "commandReplace": "Replace current conversation",
       "commandClose": "Close current tab",
       "commandRename": "Rename current tab",
-      "commandReopen": "Reopen closed tab"
+      "commandReopen": "Reopen closed tab",
+      "needsInputCount": "{count} requests need your input"
     },
     "projects": {
       "header": "Projects",

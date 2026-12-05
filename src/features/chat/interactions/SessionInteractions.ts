@@ -66,6 +66,10 @@ export interface PendingInteractionSnapshot {
   readonly decisionReason?: string;
   readonly blockedPath?: string;
   readonly questions: readonly PendingInteractionQuestion[];
+  /** When the request became pending, in ms since the epoch. */
+  readonly since: number;
+  /** One line that tells pending requests apart in a list. */
+  readonly label: string;
   /** Present for `form`: the title and component count, since a form is answered only in its prompt. */
   readonly form?: { readonly title?: string; readonly componentCount: number };
 }
@@ -92,6 +96,7 @@ type InlinePromptOptions = QuestionPromptKind & {
 };
 
 type QuestionPrompt = InlinePromptOptions & {
+  readonly since: number;
   readonly state: QuestionInteractionState;
   readonly resolve: (answers: Record<string, string | string[]> | null) => void;
   readonly abort: () => void;
@@ -123,6 +128,7 @@ type FormLife =
 
 /** A form keeps its own surface (the answers so far) and lifecycle; it shares only the pending map and its hooks. */
 type FormPrompt = FormPromptKind & {
+  readonly since: number;
   readonly surface: AskFormSurface;
   life: FormLife;
   inline: InlineA2UIForm | null;
@@ -136,6 +142,12 @@ export class SessionInteractions {
   private active = true;
   private asyncDelivery: AsyncQuestionDelivery | null = null;
   private readonly listeners = new Set<() => void>();
+  /**
+   * The one prompt the user sees; every other pending prompt stays mounted and hidden, so its draft
+   * survives. Null exactly when nothing is pending. Presentation only: it never decides who is pending.
+   */
+  #focusedId: string | null = null;
+  #pager: { readonly el: HTMLElement; readonly parent: HTMLElement; readonly position: HTMLElement } | null = null;
   /** The most recently shown prompt's restore; it belongs to the newest response being suppressed. */
   #restorePresentation: (() => void) | void = undefined;
 
@@ -264,7 +276,7 @@ export class SessionInteractions {
       };
       const onNativeCancel = () => this.#detachForm(interactionId, entry);
       const entry: FormPrompt = {
-        kind: 'form', form: structuredClone(form), surface: surface.form, inline: null,
+        kind: 'form', since: Date.now(), form: structuredClone(form), surface: surface.form, inline: null,
         life: {
           phase: 'attached', signal, late, resolve,
           release: () => {
@@ -273,16 +285,32 @@ export class SessionInteractions {
           },
         },
       };
-      this.pending.set(interactionId, entry);
-      this.#publish();
-      this.deps.onPendingChanged?.(interactionId, true);
+      this.#register(interactionId, entry);
       signal?.addEventListener('abort', onAbort, { once: true });
       late?.nativeCancel.addEventListener('abort', onNativeCancel, { once: true });
       this.#mount(interactionId, entry);
     });
   }
 
+  /** Every pending request, whatever its state: what asks for the user's attention. */
   get pendingCount(): number { return this.pending.size; }
+
+  /**
+   * Requests the session must wait for before it carries on. A form the harness gave up on is
+   * waiting for the user to send it later, so it holds nothing.
+   */
+  get blockingCount(): number {
+    let count = 0;
+    for (const entry of this.pending.values()) if (!isWaitingForLaterSend(entry)) count += 1;
+    return count;
+  }
+
+  /** Shows the request and moves keyboard focus into it; ignored once it is no longer pending. */
+  focus(interactionId: string): void {
+    if (!this.pending.has(interactionId)) return;
+    this.#select(interactionId);
+    this.pending.get(interactionId)?.inline?.focus();
+  }
 
   /** Pending requests in arrival order, including ones no presentation shows. */
   listPending(): PendingInteractionSnapshot[] {
@@ -322,10 +350,8 @@ export class SessionInteractions {
 
   setActive(active: boolean): void {
     this.active = active;
-    for (const [id, entry] of this.pending) {
-      this.#mount(id, entry);
-      entry.inline?.setVisible(active);
-    }
+    for (const [id, entry] of this.pending) this.#mount(id, entry);
+    this.#syncFocus();
     this.#syncSuppression();
   }
 
@@ -335,6 +361,7 @@ export class SessionInteractions {
       entry.inline = null;
     }
     this.#restorePresentation = undefined;
+    this.#syncFocus();
     this.#syncSuppression();
   }
 
@@ -358,13 +385,11 @@ export class SessionInteractions {
     const input = structuredClone(options.input);
     return new Promise(resolve => {
       const entry: QuestionPrompt = {
-        ...options, input, state: new QuestionInteractionState(), resolve,
+        ...options, input, since: Date.now(), state: new QuestionInteractionState(), resolve,
         abort: () => this.#finish(interactionId, entry, null), inline: null,
       };
       entry.state.onChange = () => entry.inline?.refresh();
-      this.pending.set(interactionId, entry);
-      this.#publish();
-      this.deps.onPendingChanged?.(interactionId, true);
+      this.#register(interactionId, entry);
       signal?.addEventListener('abort', entry.abort, { once: true });
       this.#mount(interactionId, entry);
     });
@@ -384,18 +409,93 @@ export class SessionInteractions {
     entry.inline = inline;
     try {
       inline.render();
-      inline.setVisible(this.active);
+      this.#syncFocus();
       this.#syncSuppression();
     } catch {
       inline.disposePresentation();
       entry.inline = null;
+      this.#syncFocus();
       this.#syncSuppression();
     }
   }
 
+  /** The request is pending from here on; the first one pending is the one the user sees. */
+  #register(id: string, entry: PendingPrompt): void {
+    this.pending.set(id, entry);
+    this.#focusedId ??= id;
+    this.#publish();
+    this.deps.onPendingChanged?.(id, true);
+  }
+
+  /**
+   * Takes the request out of the pending map. When it was the one shown, the next remaining request
+   * in arrival order is shown instead (the nearest earlier one when it was last). Returns whether
+   * keyboard focus was inside it, so the caller can hand focus to the successor once it is disposed.
+   */
+  #withdraw(id: string, entry: PendingPrompt): boolean {
+    const hadFocus = entry.inline?.hasFocus() ?? false;
+    const ids = [...this.pending.keys()];
+    this.pending.delete(id);
+    if (this.#focusedId !== id) return false;
+    this.#focusedId = ids[ids.indexOf(id) + 1] ?? ids[ids.indexOf(id) - 1] ?? null;
+    return hadFocus;
+  }
+
+  #select(id: string): void {
+    if (this.#focusedId === id) return;
+    this.#focusedId = id;
+    this.#syncFocus();
+  }
+
+  #step(offset: 1 | -1): void {
+    const ids = [...this.pending.keys()];
+    const index = this.#focusedId === null ? -1 : ids.indexOf(this.#focusedId);
+    if (index < 0) return;
+    this.#select(ids[(index + offset + ids.length) % ids.length]);
+  }
+
+  /** Shows only the focused prompt (while the session's presentation is active) and keeps the pager in step. */
+  #syncFocus(): void {
+    for (const [id, entry] of this.pending) entry.inline?.setVisible(this.active && id === this.#focusedId);
+    this.#renderPager();
+  }
+
+  /** After the withdrawn request's widget is gone: show its successor, with keyboard focus when the widget had it. */
+  #afterWithdraw(hadFocus: boolean): void {
+    this.#syncFocus();
+    if (hadFocus && this.#focusedId !== null) this.pending.get(this.#focusedId)?.inline?.focus();
+  }
+
+  /** The pager sits above the focused prompt, only while two or more are pending, and its buttons persist across steps to keep keyboard focus. */
+  #renderPager(): void {
+    const ids = [...this.pending.keys()];
+    const shown = this.#focusedId === null ? null : this.pending.get(this.#focusedId)?.inline?.element ?? null;
+    const parent = shown?.parentElement ?? null;
+    if (!this.active || ids.length < 2 || !shown || !parent) {
+      this.#pager?.el.remove();
+      this.#pager = null;
+      return;
+    }
+    if (this.#pager?.parent !== parent) {
+      this.#pager?.el.remove();
+      const el = parent.createDiv({ cls: 'claudian-pending-pager', attr: { role: 'group', 'aria-label': t('chat.pending.pagerLabel') } });
+      const button = (glyph: string, label: string, offset: 1 | -1) => {
+        const buttonEl = el.createEl('button', { cls: 'claudian-pending-pager-button', text: glyph, attr: { type: 'button', 'aria-label': label } });
+        buttonEl.addEventListener('click', () => this.#step(offset));
+      };
+      button('◀', t('chat.pending.previous'), -1);
+      const position = el.createSpan({ cls: 'claudian-pending-pager-position', attr: { 'aria-live': 'polite' } });
+      button('▶', t('chat.pending.next'), 1);
+      this.#pager = { el, parent, position };
+    }
+    const { el, position } = this.#pager;
+    if (el.nextElementSibling !== shown) shown.before(el);
+    position.setText(t('chat.pending.position', { current: String(ids.indexOf(this.#focusedId!) + 1), total: String(ids.length) }));
+  }
+
   #finish(id: string, entry: QuestionPrompt, result: Record<string, string | string[]> | null): void {
     if (this.pending.get(id) !== entry) return;
-    this.pending.delete(id);
+    const hadFocus = this.#withdraw(id, entry);
     entry.state.resolve();
     entry.state.onChange = undefined;
     entry.signal?.removeEventListener('abort', entry.abort);
@@ -407,6 +507,7 @@ export class SessionInteractions {
       tool.questionStatus = tool.resolvedAnswers ? undefined : 'expired';
       this.asyncDelivery?.onChange(tool);
     }
+    this.#afterWithdraw(hadFocus);
     this.#publish();
     this.deps.onPendingChanged?.(id, false);
     this.#syncSuppression();
@@ -416,12 +517,13 @@ export class SessionInteractions {
 
   #finishForm(id: string, entry: FormPrompt, result: SessionToolAskFormResult): void {
     if (this.pending.get(id) !== entry) return;
-    this.pending.delete(id);
+    const hadFocus = this.#withdraw(id, entry);
     const { life } = entry;
     life.release();
     entry.inline?.disposePresentation();
     entry.inline = null;
     entry.surface.dispose();
+    this.#afterWithdraw(hadFocus);
     this.#publish();
     this.deps.onPendingChanged?.(id, false);
     this.#syncSuppression();
@@ -438,6 +540,8 @@ export class SessionInteractions {
     const end = () => this.#finishForm(id, entry, { status: 'cancelled' });
     late.lifetime.addEventListener('abort', end, { once: true });
     entry.life = { phase: 'detached', late, release: () => late.lifetime.removeEventListener('abort', end) };
+    // It no longer blocks the session, which listeners must hear even though the pending set is unchanged.
+    this.#publish();
     resolve({ status: 'cancelled' });
     if (late.lifetime.aborted) return end();
     entry.inline?.disposePresentation();
@@ -510,11 +614,29 @@ function createApprovalHeader(parentEl: HTMLElement, request: ApprovalPromptRequ
   return headerEl;
 }
 
+const LABEL_MAX_LENGTH = 80;
+
+/** A single line of at most `LABEL_MAX_LENGTH` characters. */
+function shortLabel(text: string): string {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length <= LABEL_MAX_LENGTH ? line : `${line.slice(0, LABEL_MAX_LENGTH - 1).trimEnd()}…`;
+}
+
+function formLabel(form: SessionToolAskFormArgs): string {
+  const intro = form.components.find(component => component.component === 'Text' && typeof component.text === 'string')?.text;
+  return shortLabel(form.title ?? (typeof intro === 'string' ? intro : '')) || t('chat.form.title');
+}
+
+function isWaitingForLaterSend(entry: PendingPrompt): boolean {
+  return entry.kind === 'form' && entry.life.phase !== 'attached';
+}
+
 function snapshotPending(interactionId: string, entry: PendingPrompt): PendingInteractionSnapshot {
+  const { since } = entry;
   if (entry.kind === 'form') {
     const { title } = entry.form;
     return {
-      interactionId, kind: 'form', questions: [],
+      interactionId, kind: 'form', questions: [], since, label: formLabel(entry.form),
       form: { ...(title !== undefined ? { title } : {}), componentCount: entry.form.components.length },
     };
   }
@@ -532,12 +654,14 @@ function snapshotPending(interactionId: string, entry: PendingPrompt): PendingIn
     isOther: question.isOther === true && entry.config?.showCustomInput !== false,
     isSecret: question.isSecret === true,
   }));
-  if (!approval) return { interactionId, kind: 'question', questions };
+  if (!approval) return { interactionId, kind: 'question', questions, since, label: shortLabel(questions[0]?.question ?? '') || t('chat.questions.title') };
   return {
     interactionId,
     kind: 'approval',
     toolName: approval.toolName,
     description: approval.description,
+    since,
+    label: shortLabel(`${approval.toolName}: ${approval.description}`),
     ...(approval.decisionReason ? { decisionReason: approval.decisionReason } : {}),
     ...(approval.blockedPath ? { blockedPath: approval.blockedPath } : {}),
     questions,

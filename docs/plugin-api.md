@@ -98,7 +98,11 @@ Each pending request lists its questions exactly as the on-screen prompt shows t
 ```ts
 interface PendingInteraction {
   interactionId: string;
-  kind: 'approval' | 'question';
+  kind: 'approval' | 'question' | 'form';
+  /** When the request became pending, in ms since the epoch. */
+  since: number;
+  /** One line that tells pending requests apart: the first question, the tool and its description, or the form's title. */
+  label: string;
   /** Approvals only. */
   toolName?: string;
   description?: string;
@@ -123,6 +127,8 @@ interface PendingInteraction {
   }>;
 }
 ```
+
+A `form` has no questions and cannot be answered through `answerInteraction`; the user fills it in on screen.
 
 Every option is listed, including "Always allow"; which ones to offer is the caller's choice.
 

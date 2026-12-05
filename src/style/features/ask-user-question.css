@@ -631,3 +631,42 @@ button.claudian-ask-picker-close:focus-visible {
   font-size: calc(10.5 * var(--claudian-font-px));
   color: var(--text-muted);
 }
+
+/* Several prompts are pending: one is shown and the pager steps between them. */
+.claudian-pending-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 2px 4px;
+  font-family: var(--font-interface);
+  font-size: calc(12 * var(--claudian-font-px));
+  color: var(--text-muted);
+}
+
+.claudian-pending-pager-position {
+  min-width: 3ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+button.claudian-pending-pager-button,
+button.claudian-pending-pager-button:is(:hover, :focus, :active, :disabled) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 2px 8px;
+  height: auto;
+  font-size: inherit;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+button.claudian-pending-pager-button:hover {
+  color: var(--text-normal);
+}
+
+button.claudian-pending-pager-button:focus-visible {
+  outline: 2px solid var(--claudian-ask-accent, var(--interactive-accent));
+  outline-offset: 1px;
+}

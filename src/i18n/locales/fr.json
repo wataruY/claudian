@@ -250,6 +250,22 @@
       "detachedNote": "Cette demande a expiré. Votre réponse sera envoyée dans un nouveau message.",
       "sendFailed": "Impossible d'envoyer la réponse : {error}"
     },
+    "pending": {
+      "pagerLabel": "Demandes en attente",
+      "previous": "Demande précédente",
+      "next": "Demande suivante",
+      "position": "{current}/{total}",
+      "command": "Afficher les demandes en attente",
+      "placeholder": "Aller à une demande en attente",
+      "empty": "Aucune demande en attente",
+      "statusBar": "{count} en attente",
+      "statusBarLabel": "{count} demandes en attente. Ouvrir la liste.",
+      "kind": {
+        "approval": "Approbation",
+        "question": "Question",
+        "form": "Formulaire"
+      }
+    },
     "tools": {
       "calls": "Appels d’outils",
       "output": "Sortie",
@@ -690,7 +706,8 @@
       "commandReplace": "Remplacer la conversation actuelle",
       "commandClose": "Fermer l’onglet actuel",
       "commandRename": "Renommer l’onglet actuel",
-      "commandReopen": "Rouvrir l’onglet fermé"
+      "commandReopen": "Rouvrir l’onglet fermé",
+      "needsInputCount": "{count} demandes nécessitent votre intervention"
     },
     "projects": {
       "header": "Projets",

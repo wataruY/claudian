@@ -1007,7 +1007,7 @@ describe('outside-client API', () => {
     question.catch(() => undefined);
     await requested;
     expect(api.getPendingInteractions('recipient')[0]).toEqual({
-      interactionId: 'ask', kind: 'question', questions: [
+      interactionId: 'ask', kind: 'question', since: expect.any(Number), label: 'Which color?', questions: [
         { id: 'color', header: 'Color', question: 'Which color?', multiSelect: false, isOther: true, isSecret: false,
           options: [{ label: 'Red', value: 'Red', description: 'warm' }] },
         { header: 'Q2', question: 'Which sizes?', multiSelect: true, isOther: false, isSecret: false,
