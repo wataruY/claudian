@@ -538,6 +538,9 @@ function createPersistentNativeTurn(
   };
 }
 
+/** Per-call ceiling for the session-tools MCP server; a form call blocks while the user answers, and the SDK default of 60 s fails it. */
+const SESSION_TOOL_CALL_TIMEOUT_MS = 30 * 60 * 1000;
+
 /** Construct at query launch: an SDK server instance belongs to one transport. */
 function attachSessionTools(options: Options, sink: ClaudeExecutionStrategySink, signal: AbortSignal): void {
   const handler = sink.getSessionToolHandler(signal);
@@ -548,7 +551,7 @@ function attachSessionTools(options: Options, sink: ClaudeExecutionStrategySink,
       type: 'sdk',
       name: SESSION_TOOL_MCP_SERVER_NAME,
       instance: createSessionToolMCPServer(handler) as unknown as McpServer,
-      timeout: 60_000,
+      timeout: SESSION_TOOL_CALL_TIMEOUT_MS,
       // Supported by the pinned SDK runtime, but not yet by its public type.
       disableAutoBackground: true,
     } as NonNullable<Options['mcpServers']>[string],

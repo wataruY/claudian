@@ -69,7 +69,9 @@ async function until(check: () => boolean) {
 }
 async function connect() {
   const server = sdk.getLastOptions()?.mcpServers?.claudian_sessions;
-  expect(server).toMatchObject({ type: 'sdk', name: 'claudian_sessions', timeout: expect.any(Number), disableAutoBackground: true });
+  expect(server).toMatchObject({ type: 'sdk', name: 'claudian_sessions', disableAutoBackground: true });
+  // A form call blocks while the user answers; the SDK's 60 s default would fail it.
+  expect((server as { timeout: number }).timeout).toBeGreaterThan(10 * 60 * 1000);
   expect(sdk.getLastOptions()).not.toHaveProperty('strictMcpConfig');
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await (server as unknown as { instance: SessionToolMCPServer }).instance.connect(serverTransport);
