@@ -95,6 +95,22 @@ describe('claudian_ask_user_form decoding', () => {
     it('requires a description', () => {
       expect(errorOf(explained({ description: undefined }))).toMatch(/description/);
     });
+
+    it('rejects a child that a Column also places, which would render it twice', () => {
+      expect(errorOf(withComponents([
+        { id: 'root', component: 'Column', children: ['ex', 'pick'] },
+        { id: 'ex', component: 'Explained', child: 'pick', description: 'Why' },
+        { id: 'pick', component: 'CheckBox', label: 'OK', value: { path: '/ok' } },
+      ]))).toMatch(/"pick" is placed by both "root" and "ex"/);
+    });
+
+    it('accepts the child placed only by the Explained', () => {
+      expect(decode(withComponents([
+        { id: 'root', component: 'Column', children: ['ex'] },
+        { id: 'ex', component: 'Explained', child: 'pick', description: 'Why' },
+        { id: 'pick', component: 'CheckBox', label: 'OK', value: { path: '/ok' } },
+      ])).ok).toBe(true);
+    });
   });
 
   describe('ChoicePicker option descriptions', () => {

@@ -92,6 +92,8 @@ function bindingPath(component: AskFormComponent): string | undefined {
 
 /** Rules web_core accepts but this renderer cannot honour. */
 function unsupportedUse(args: SessionToolAskFormArgs): string | undefined {
+  const shared = sharedChild(args);
+  if (shared) return shared;
   for (const component of args.components) {
     const label = `Component "${component.id}" (${component.component})`;
     if (component.validationRegexp !== undefined) {
@@ -121,6 +123,32 @@ function nonStringDescription(component: AskFormComponent): string | undefined {
   const option = (component.options as readonly Record<string, unknown>[])
     .find(candidate => candidate.description !== undefined && typeof candidate.description !== 'string');
   return option === undefined ? undefined : String(option.value);
+}
+
+/** The ids a container places: `child`, a `children` list, or a template's `componentId`. */
+function childIds(component: AskFormComponent): string[] {
+  const { child, children } = component;
+  if (typeof child === 'string') return [child];
+  if (Array.isArray(children)) return children.filter((id): id is string => typeof id === 'string');
+  if (typeof children === 'object' && children !== null && 'componentId' in children && typeof children.componentId === 'string') {
+    return [children.componentId];
+  }
+  return [];
+}
+
+/** The form is a tree: a component placed by two containers would render twice. */
+function sharedChild(args: SessionToolAskFormArgs): string | undefined {
+  const parents = new Map<string, string>();
+  for (const component of args.components) {
+    for (const id of childIds(component)) {
+      const first = parents.get(id);
+      if (first !== undefined) {
+        return `Component "${id}" is placed by both "${first}" and "${component.id}"; each component has one parent. Place it in one container only (an Explained already shows its child).`;
+      }
+      parents.set(id, component.id);
+    }
+  }
+  return undefined;
 }
 
 /** The first `regex` call pattern within `value` that web_core could never evaluate, found at any depth. */
