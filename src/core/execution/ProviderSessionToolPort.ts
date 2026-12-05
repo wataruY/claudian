@@ -1,4 +1,6 @@
 import type {
+  SessionToolAskFormArgs,
+  SessionToolAskFormResult,
   SessionToolDestinations,
   SessionToolListDestinationsArgs,
   SessionToolReadSessionArgs,
@@ -20,6 +22,8 @@ export interface ProviderSessionToolPort {
   list(args: SessionToolListDestinationsArgs, signal: AbortSignal): Promise<SessionToolDestinations>;
   send(args: SessionToolSendMessageArgs, signal: AbortSignal): Promise<SessionToolSendMessageResult>;
   read(args: SessionToolReadSessionArgs, signal: AbortSignal): Promise<SessionToolReadSessionResult>;
+  /** Blocks until the user submits or cancels the form, or the signal aborts. */
+  askForm(args: SessionToolAskFormArgs, signal: AbortSignal): Promise<SessionToolAskFormResult>;
 }
 
 /** Session tools are callable only under the default request policy, whatever the native approval mode. */

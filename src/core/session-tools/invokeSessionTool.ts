@@ -3,7 +3,11 @@ import {
   isSessionToolPolicyAllowed,
   type ProviderSessionToolPort,
 } from '@/core/execution/ProviderSessionToolPort';
-import { TOOL_CLAUDIAN_LIST_DESTINATIONS, TOOL_CLAUDIAN_SEND_MESSAGE } from '@/core/tools/toolNames';
+import {
+  TOOL_CLAUDIAN_LIST_DESTINATIONS,
+  TOOL_CLAUDIAN_READ_SESSION,
+  TOOL_CLAUDIAN_SEND_MESSAGE,
+} from '@/core/tools/toolNames';
 
 import { decodeSessionToolCall, type SessionToolResult } from './sessionToolSpecs';
 
@@ -35,7 +39,8 @@ export async function invokeSessionTool(
     const call = decoded.call;
     const value = call.tool === TOOL_CLAUDIAN_LIST_DESTINATIONS ? await port.list(call.args, signal)
       : call.tool === TOOL_CLAUDIAN_SEND_MESSAGE ? await port.send(call.args, signal)
-        : await port.read(call.args, signal);
+        : call.tool === TOOL_CLAUDIAN_READ_SESSION ? await port.read(call.args, signal)
+          : await port.askForm(call.args, signal);
     return { isError: false, text: JSON.stringify(value) };
   } catch (error) {
     if (signal.aborted) return toolError(CANCELLED);

@@ -1,9 +1,15 @@
 import {
+  isSessionTool,
   type SessionToolName,
+  TOOL_CLAUDIAN_ASK_USER_FORM,
   TOOL_CLAUDIAN_LIST_DESTINATIONS,
   TOOL_CLAUDIAN_READ_SESSION,
   TOOL_CLAUDIAN_SEND_MESSAGE,
 } from '@/core/tools/toolNames';
+
+import { decodeAskFormArgs, type SessionToolAskFormArgs } from './askFormSpec';
+
+export type { SessionToolAskFormArgs, SessionToolAskFormResult } from './askFormSpec';
 
 export type SessionToolSessionStatus = 'idle' | 'running' | 'awaiting-user';
 
@@ -129,7 +135,8 @@ export interface SessionToolReadSessionResult {
 export type SessionToolCall =
   | { readonly tool: typeof TOOL_CLAUDIAN_LIST_DESTINATIONS; readonly args: SessionToolListDestinationsArgs }
   | { readonly tool: typeof TOOL_CLAUDIAN_SEND_MESSAGE; readonly args: SessionToolSendMessageArgs }
-  | { readonly tool: typeof TOOL_CLAUDIAN_READ_SESSION; readonly args: SessionToolReadSessionArgs };
+  | { readonly tool: typeof TOOL_CLAUDIAN_READ_SESSION; readonly args: SessionToolReadSessionArgs }
+  | { readonly tool: typeof TOOL_CLAUDIAN_ASK_USER_FORM; readonly args: SessionToolAskFormArgs };
 
 export type SessionToolCallDecodeResult =
   | { readonly ok: true; readonly call: SessionToolCall }
@@ -156,7 +163,7 @@ export type SessionToolCallHandler = (request: SessionToolCallRequest) => Promis
 
 /** Plain type-and-description properties: some native schema dialects reject range keywords. */
 interface SessionToolProperty {
-  readonly type: 'string' | 'boolean' | 'integer';
+  readonly type: 'string' | 'boolean' | 'integer' | 'array' | 'object';
   readonly description: string;
 }
 
@@ -256,6 +263,42 @@ const READ_SESSION_PROPERTIES = {
   },
 } as const satisfies Record<string, SessionToolProperty>;
 
+const ASK_FORM_PROPERTIES = {
+  title: {
+    type: 'string',
+    description: 'Optional heading shown above the form.',
+  },
+  components: {
+    type: 'array',
+    description: 'Flat list of component objects {id, component, ...props}; exactly one has id "root". Containers refer to children by id.',
+  },
+  data: {
+    type: 'object',
+    description: 'Optional initial values keyed by binding key (path "/key" is key "key"). Value type must match the bound input.',
+  },
+} as const satisfies Record<string, SessionToolProperty>;
+
+const ASK_FORM_DESCRIPTION = [
+  'Ask the user for structured input through a form you compose, shown inline in the chat. Prefer it over AskUserQuestion in Claudian for choices, several fields, numbers, dates, or confirmations.',
+  'The call blocks until the user submits or cancels.',
+  'Build the form (A2UI v0.9 basic catalog) as a flat "components" list of {id, component, ...props}; exactly one component has id "root", and containers refer to children by id.',
+  'Components and props:',
+  'Column/Row {children: [ids], justify?, align?};',
+  'Card {child: id};',
+  'Divider {axis?: "horizontal"|"vertical"};',
+  'Text {text, variant?: h1|h2|h3|h4|h5|caption|body};',
+  'TextField {label, value, variant?: "shortText"|"longText"|"number"|"obscured", validationRegexp?};',
+  'CheckBox {label, value};',
+  'ChoicePicker {label?, options: [{label, value}], value, variant?: "mutuallyExclusive"|"multipleSelection", displayStyle?: "checkbox"|"chips"};',
+  'Slider {label?, min?, max, value};',
+  'DateTimeInput {label?, value, enableDate?, enableTime?}.',
+  'Every input\'s "value" is a binding {"path": "/key"} (one segment: letters, digits, _ or -), unique per input.',
+  '"data" optionally sets initial values by key: string for TextField/DateTimeInput (ISO 8601), boolean for CheckBox, number for Slider, array of strings for ChoicePicker (also when only one may be chosen).',
+  'Display text is literal; there are no buttons, because Submit and Cancel are provided.',
+  'Use at most 60 components and at least one input; validation errors say what to fix, so retry.',
+  'Returns {status: "submitted", values: {key: value}} with every bound key, or {status: "cancelled"} when the user cancels or the turn stops.',
+].join(' ');
+
 export const SESSION_TOOL_SPECS: readonly SessionToolSpec[] = [
   {
     name: TOOL_CLAUDIAN_LIST_DESTINATIONS,
@@ -304,10 +347,20 @@ export const SESSION_TOOL_SPECS: readonly SessionToolSpec[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: TOOL_CLAUDIAN_ASK_USER_FORM,
+    description: ASK_FORM_DESCRIPTION,
+    inputSchema: {
+      type: 'object',
+      properties: ASK_FORM_PROPERTIES,
+      required: ['components'],
+      additionalProperties: false,
+    },
+  },
 ];
 
 export function decodeSessionToolCall(name: string, args: unknown): SessionToolCallDecodeResult {
-  if (name !== TOOL_CLAUDIAN_LIST_DESTINATIONS && name !== TOOL_CLAUDIAN_SEND_MESSAGE && name !== TOOL_CLAUDIAN_READ_SESSION) {
+  if (!isSessionTool(name)) {
     return { ok: false, error: `Unknown session tool "${name}".` };
   }
   const input = args ?? {};
@@ -315,6 +368,10 @@ export function decodeSessionToolCall(name: string, args: unknown): SessionToolC
     return { ok: false, error: 'Tool arguments must be an object.' };
   }
   const record = input as Record<string, unknown>;
+  if (name === TOOL_CLAUDIAN_ASK_USER_FORM) {
+    const decoded = decodeAskFormArgs(record);
+    return decoded.ok ? { ok: true, call: { tool: name, args: decoded.args } } : decoded;
+  }
   const properties = name === TOOL_CLAUDIAN_SEND_MESSAGE ? SEND_MESSAGE_PROPERTIES
     : name === TOOL_CLAUDIAN_READ_SESSION ? READ_SESSION_PROPERTIES : LIST_DESTINATIONS_PROPERTIES;
   const unexpected = Object.keys(record).find(key => !Object.hasOwn(properties, key));
