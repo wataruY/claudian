@@ -294,6 +294,7 @@ const ASK_FORM_DESCRIPTION = [
   'DateTimeInput {label?, value, enableDate?, enableTime?}.',
   'Every input\'s "value" is a binding {"path": "/key"} (one segment: letters, digits, _ or -), unique per input.',
   '"data" optionally sets initial values by key: string for TextField/DateTimeInput (ISO 8601), boolean for CheckBox, number for Slider, array of strings for ChoicePicker (also when only one may be chosen).',
+  'validationRegexp is a JavaScript regex tested against the whole field value, an empty one too; submit is blocked until it matches.',
   'Display text is literal; there are no buttons, because Submit and Cancel are provided.',
   'Use at most 60 components and at least one input; validation errors say what to fix, so retry.',
   'Returns {status: "submitted", values: {key: value}} with every bound key, or {status: "cancelled"} when the user cancels or the turn stops.',
