@@ -439,6 +439,43 @@ describe('user forms', () => {
     expect(h.service.getPendingInteractions('recipient')).toEqual([]);
   });
 
+  it('lets a message through while a form the harness gave up on waits to be sent later', async () => {
+    const h = (await setup());
+    await h.binding.port.send({ sessionId: 'recipient', text: 'Start' }, signal());
+    await waitFor(() => expect(h.backend.sessions[0]?.requests).toHaveLength(1));
+    const native = h.backend.latest;
+    const steer = vi.fn(async (_request: ProviderExecutionRequest) => true);
+    Object.assign(native, { steer });
+    const model = h.pool.get('recipient')!.peekModel!;
+    const caller = h.service.bindSessionTools('recipient');
+    const nativeCancel = new AbortController();
+    const run = new AbortController();
+
+    const answer = caller.port.askForm(form, run.signal, nativeCancel.signal);
+    await waitFor(() => expect(model.inlinePrompts.pendingCount).toBe(1));
+    // While the call waits, the user must answer first.
+    expect(await h.binding.port.send({ sessionId: 'recipient', text: 'Held back', mode: 'steer' }, signal())).toMatchObject({ status: 'queued' });
+    expect(steer).not.toHaveBeenCalled();
+
+    nativeCancel.abort(); run.abort();
+    await expect(answer).resolves.toEqual({ status: 'cancelled' });
+    // Detached, the form still waits for the user but no longer holds the session's messages.
+    expect(model.inlinePrompts.pendingCount).toBe(1);
+    expect(model.hasPendingInteraction).toBe(true);
+    expect(await h.binding.port.send({ sessionId: 'recipient', text: 'Passes', mode: 'steer' }, signal())).toMatchObject({ status: 'steered' });
+    expect(decodeSessionMessage(requestText(steer.mock.calls[0][0]))?.text).toBe('Passes');
+    expect(model.inlinePrompts.pendingCount).toBe(1);
+
+    // The message that waited before is delivered once the turn ends, with the form still open.
+    native.complete();
+    await waitFor(() => expect(native.requests).toHaveLength(2));
+    expect(decodeSessionMessage(requestText(native.requests[1]))?.text).toBe('Held back');
+    expect(model.inlinePrompts.pendingCount).toBe(1);
+    model.inlinePrompts.dismissAll();
+    native.complete();
+    await h.pool.get('recipient')!.turns.drain();
+  });
+
   it('tells the model when the session has no open view to ask in', async () => {
     const h = (await setup());
     await expect(h.binding.port.askForm(form, signal())).rejects.toThrow(/not open in a chat view/);

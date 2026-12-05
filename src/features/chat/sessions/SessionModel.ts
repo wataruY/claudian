@@ -154,6 +154,14 @@ export class SessionModel {
       onBeforeShow: () => this.streamController.hideWaitingIndicators(),
       onPendingChanged: (interactionId, pending) => session.signal({ type: 'interaction', interactionId, pending }),
     });
+    // Messages waiting on a blocking request resume when the last one stops blocking, settled or not.
+    let wasBlocking = false;
+    this.inlinePrompts.subscribe(() => {
+      const blocking = this.inlinePrompts.blockingCount > 0;
+      if (blocking === wasBlocking) return;
+      wasBlocking = blocking;
+      this.publish('work');
+    });
     this.conversationController = new ConversationController({
       plugin, state: this.state, session, drafts: this.composer, subagentManager: this.subagentManager,
       get renderer() { return getRenderer(); },
@@ -303,8 +311,14 @@ export class SessionModel {
     return this.subagentManager.hasActiveAsyncSubagents() || this.inputController.hasUnsettledMainWork || !!this.state.queuedMessage;
   }
 
+  /** Anything awaits the user, including a form that will be sent later: the model must stay loaded. */
   get hasPendingInteraction(): boolean {
     return this.inlinePrompts.pendingCount > 0;
+  }
+
+  /** Something the session must wait for before it carries on; a form sent later does not hold it. */
+  get hasBlockingInteraction(): boolean {
+    return this.inlinePrompts.blockingCount > 0;
   }
 
   /** Expires every pending prompt, including ones outside the active turn. */

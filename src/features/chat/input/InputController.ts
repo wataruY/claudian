@@ -270,7 +270,7 @@ export class InputController {
   /** Joins another session's message to the running turn; an unsent steer is dropped, never returned to the composer. */
   async steerSessionMessage(message: MailboxMessage, signal: AbortSignal): Promise<'accepted' | 'uncertain' | 'not-sent'> {
     // A turn waiting on the user's answer is not steered by another session; the message waits its turn.
-    if (!this.steering.canSteer || this.deps.inlinePrompts.pendingCount > 0) return 'not-sent';
+    if (!this.steering.canSteer || this.deps.inlinePrompts.blockingCount > 0) return 'not-sent';
     const request: ChatTurnRequest = {
       text: encodeSessionMessage(message), images: [], editorSelection: null, browserSelection: null, canvasSelection: null,
     };

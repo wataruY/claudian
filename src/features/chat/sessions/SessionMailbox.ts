@@ -124,7 +124,7 @@ export class SessionMailbox {
   /** Work that defers a session message: checked when one is picked and again at provider handoff. */
   private hasCompetingWork(model: SessionModel | null): boolean {
     const runtime = this.deps.runtime;
-    return !runtime.admitsConversationOperations || runtime.hasBackgroundWork || runtime.hasPendingInteraction
+    return !runtime.admitsConversationOperations || runtime.hasBackgroundWork || runtime.hasBlockingInteraction
       || !!model?.conversationController.hasBranchDraft;
   }
 

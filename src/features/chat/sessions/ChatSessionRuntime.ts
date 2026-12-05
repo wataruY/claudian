@@ -199,6 +199,11 @@ export class ChatSessionRuntime {
     return !!this.currentModel?.hasPendingInteraction;
   }
 
+  /** A request holds this session's queued messages; one waiting to be sent later does not. */
+  get hasBlockingInteraction(): boolean {
+    return !!this.currentModel?.hasBlockingInteraction;
+  }
+
   get canNavigateConversation(): boolean {
     return this.admitsConversationOperations && !this.turns.isActive && !this.coordinator.hasBackgroundWork;
   }
