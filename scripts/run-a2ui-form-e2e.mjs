@@ -1,0 +1,296 @@
+#!/usr/bin/env node
+/* global Buffer, fetch, WebSocket */
+// End-to-end checks of the A2UI inline form in a real Obsidian on Linux.
+// Builds the plugin, installs it into a throwaway vault with an isolated Obsidian config,
+// launches Obsidian under Xvfb with X11 forced and remote debugging on, drives the form with
+// real CDP input events, writes screenshots, and removes everything it created.
+//
+//   node scripts/run-a2ui-form-e2e.mjs [--no-build] [--keep] [--port 9339] [--artifacts DIR]
+//
+// Needs `obsidian` and `xvfb-run` on PATH. Never touches ~/.config/obsidian or an existing vault.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { deflateSync } from 'node:zlib';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const flag = name => args.includes(name);
+const option = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
+const PORT = Number(option('--port', '9339'));
+const ARTIFACTS = path.resolve(option('--artifacts', path.join(ROOT, '.context/local/a2ui-e2e', new Date().toISOString().replace(/[:.]/g, '-'))));
+
+// ---------- fixtures ----------
+
+function png(rgb) {
+  const size = 160;
+  const raw = Buffer.concat(Array.from({ length: size }, () => Buffer.from([0, ...Array(size).fill(rgb).flat()])));
+  const crc = buf => { let c = ~0; for (const b of buf) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; };
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(12 + data.length);
+    out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE(crc(body), 8 + data.length);
+    return out;
+  };
+  const header = Buffer.alloc(13); header.writeUInt32BE(size, 0); header.writeUInt32BE(size, 4); header.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+function createVault(dir, pluginId) {
+  const write = (rel, data) => { mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); writeFileSync(path.join(dir, rel), data); };
+  write('images/red.png', png([220, 60, 60]));
+  write('images/blue.png', png([60, 90, 220]));
+  write('notes/Design A.md', '# Design A\n\n## Pros\n\nFast to build.\n');
+  write('notes/Huge.md', `# Huge\n\n${Array.from({ length: 200 }, (_, i) => `## Section ${i}\n\n${'Long line of body text. '.repeat(20)}\n`).join('\n')}`);
+  [['paseo', 'agent-memory'], ['agent-memory', 'agent-harness'], ['beads', 'idea'], ['Obsidian', 'idea'], ['paseo', 'daily']]
+    .forEach((tags, i) => write(`notes/Tagged ${i}.md`, `# Tagged ${i}\n\n${tags.map(t => `#${t}`).join(' ')}\n`));
+  write('.obsidian/app.json', JSON.stringify({ safeMode: false }));
+  write('.obsidian/community-plugins.json', JSON.stringify([pluginId]));
+  for (const file of ['main.js', 'manifest.json', 'styles.css']) {
+    mkdirSync(path.join(dir, '.obsidian/plugins', pluginId), { recursive: true });
+    copyFileSync(path.join(ROOT, file), path.join(dir, '.obsidian/plugins', pluginId, file));
+  }
+}
+
+// ---------- CDP ----------
+
+class Page {
+  static async connect(timeoutMs = 60_000) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      try {
+        const pages = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+        const main = pages.find(p => p.type === 'page' && p.url.startsWith('app://obsidian.md/index.html'));
+        if (main) return await new Page(main.webSocketDebuggerUrl).open();
+      } catch { /* not up yet */ }
+      await delay(500);
+    }
+    throw new Error(`No Obsidian page on port ${PORT}`);
+  }
+  constructor(url) { this.url = url; this.id = 0; this.pending = new Map(); }
+  open() {
+    this.ws = new WebSocket(this.url);
+    this.ws.onmessage = event => { const m = JSON.parse(event.data); this.pending.get(m.id)?.(m); this.pending.delete(m.id); };
+    return new Promise((resolve, reject) => { this.ws.onopen = () => resolve(this); this.ws.onerror = reject; });
+  }
+  send(method, params = {}) {
+    return new Promise(resolve => { const id = ++this.id; this.pending.set(id, resolve); this.ws.send(JSON.stringify({ id, method, params })); });
+  }
+  async eval(expression) {
+    const { result } = await this.send('Runtime.evaluate', { expression: `(async () => { ${expression} })()`, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  }
+  async until(expression, what, timeoutMs = 30_000) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) { if (await this.eval(`return !!(${expression})`)) return; await delay(250); }
+    throw new Error(`Timed out waiting for ${what}`);
+  }
+  async type(text) { await this.send('Input.insertText', { text }); await delay(80); }
+  async press(key) {
+    const codes = { Enter: 13, Backspace: 8, ArrowDown: 40, ArrowUp: 38, Escape: 27, Tab: 9 };
+    for (const type of ['keyDown', 'keyUp']) {
+      await this.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: codes[key], ...(key === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) });
+    }
+    await delay(120);
+  }
+  /** A real mouse click at the centre of the first element matching `selector` (hit-tested, unlike element.click()). */
+  async click(selector, index = 0) {
+    const box = await this.eval(`const el = document.querySelectorAll(${JSON.stringify(selector)})[${index}];
+      el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 };`);
+    for (const type of ['mousePressed', 'mouseReleased']) await this.send('Input.dispatchMouseEvent', { type, ...box, button: 'left', clickCount: 1 });
+    await delay(150);
+  }
+  async screenshot(name) {
+    const { result } = await this.send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(path.join(ARTIFACTS, `${name}.png`), Buffer.from(result.data, 'base64'));
+  }
+}
+
+// ---------- checks ----------
+
+const FORM_HELPERS = `
+  window.__e2e ??= {};
+  __e2e.plugin = app.plugins.plugins[${JSON.stringify('PLUGIN_ID')}];
+  __e2e.prompts = () => __e2e.plugin.views.getView().getActiveTab().controllers.inlinePrompts;
+  __e2e.ask = form => { __e2e.result = undefined; __e2e.prompts().askForm('e2e-' + Date.now(), form).then(r => { __e2e.result = r; }); };
+  __e2e.focusView = () => { const v = __e2e.plugin.views.getView(); app.workspace.setActiveLeaf(app.workspace.getLeavesOfType(v.getViewType())[0], { focus: true }); };
+`;
+
+async function cancelOpenForm(page) {
+  await page.eval(`document.querySelector('.claudian-a2ui-form-button:not(.mod-cta)')?.click()`);
+  await page.until(`!document.querySelector('.claudian-a2ui-form')`, 'form to close');
+}
+
+function checks(page) {
+  const ask = async form => {
+    await page.eval(`__e2e.ask(${JSON.stringify(form)})`);
+    await page.until(`document.querySelector('.claudian-a2ui-form')`, 'form to render');
+    await delay(800);
+    assert.equal(await page.eval(`return document.querySelectorAll('.modal-container').length`), 0, 'a modal would take the real clicks');
+  };
+  return {
+    async 'explained renders note and image embeds'() {
+      await ask({ title: 'Embeds', components: [
+        { id: 'root', component: 'Explained', child: 'ok', description: 'Context\n\n![[Design A]]\n\n![[red.png]]' },
+        { id: 'ok', component: 'CheckBox', label: 'Read it', value: { path: '/ok' } },
+      ] });
+      const r = await page.eval(`const d = document.querySelector('.claudian-a2ui-explained-description');
+        return { note: !!d.querySelector('.markdown-embed'), noteText: d.textContent.includes('Fast to build'), img: d.querySelector('img')?.naturalWidth ?? 0 };`);
+      assert.deepEqual(r, { note: true, noteText: true, img: 160 });
+      await page.screenshot('explained');
+      await cancelOpenForm(page);
+      return r;
+    },
+    async 'option cards select with a real click and submit their value'() {
+      await ask({ title: 'Cards', components: [
+        { id: 'root', component: 'ChoicePicker', label: 'Pick', value: { path: '/pick' }, options: [
+          { label: 'Red', value: 'r', description: '![[red.png]]\nWarm' }, { label: 'Blue', value: 'b', description: '![[images/blue.png]]\nCool' }, { label: 'None', value: 'n' }] },
+      ] });
+      await page.click('.claudian-a2ui-option-card', 1);
+      const selected = await page.eval(`return [...document.querySelectorAll('.claudian-a2ui-option-card')].map(c => c.classList.contains('is-selected'))`);
+      assert.deepEqual(selected, [false, true, false]);
+      await page.screenshot('cards');
+      await page.click('.claudian-a2ui-form-button.mod-cta');
+      await page.until('__e2e.result', 'submit result');
+      const result = await page.eval('return __e2e.result');
+      assert.deepEqual(result, { status: 'submitted', values: { pick: ['b'] } });
+      return result;
+    },
+    async 'a tall form scrolls inside itself and keeps its buttons on screen'() {
+      const components = [{ id: 'root', component: 'Column', children: ['e1', 'e2', 'e3'] }];
+      for (const i of [1, 2, 3]) {
+        components.push({ id: `e${i}`, component: 'Explained', child: `p${i}`, description: '![[Design A]]\n\n![[red.png]]' });
+        components.push({ id: `p${i}`, component: 'ChoicePicker', label: `Q${i}`, value: { path: `/p${i}` }, options: [
+          { label: 'A', value: 'a', description: '![[blue.png]]' }, { label: 'B', value: 'b', description: '![[red.png]]' }] });
+      }
+      await ask({ title: 'Tall', components });
+      const r = await page.eval(`const f = document.querySelector('.claudian-a2ui-form'), b = document.querySelector('.claudian-a2ui-form-body');
+        const s = document.querySelector('.claudian-a2ui-form-button.mod-cta').getBoundingClientRect();
+        return { formRatio: f.getBoundingClientRect().height / innerHeight, bodyScrolls: b.scrollHeight > b.clientHeight, submitOnScreen: s.top >= 0 && s.bottom <= innerHeight };`);
+      assert.ok(r.formRatio <= 0.61, `form takes ${r.formRatio} of the window`);
+      assert.equal(r.bodyScrolls, true);
+      assert.equal(r.submitOnScreen, true);
+      await page.screenshot('tall');
+      await cancelOpenForm(page);
+      return r;
+    },
+    async 'a huge embedded note is capped and scrolls in place'() {
+      await ask({ title: 'Huge', components: [
+        { id: 'root', component: 'Explained', child: 'ok', description: '![[Huge]]' },
+        { id: 'ok', component: 'CheckBox', label: 'OK', value: { path: '/ok' } },
+      ] });
+      const r = await page.eval(`const e = document.querySelector('.claudian-a2ui-form .markdown-embed'), c = e.querySelector('.markdown-embed-content');
+        return { height: Math.round(e.getBoundingClientRect().height), scrolls: c.scrollHeight > c.clientHeight };`);
+      assert.ok(r.height <= 360, `embed is ${r.height}px tall`);
+      assert.equal(r.scrolls, true);
+      await cancelOpenForm(page);
+      return r;
+    },
+    async 'tag picker completes, creates, stacks and submits with real keys'() {
+      await ask({ title: 'Tags', components: [{ id: 'root', component: 'TagPicker', label: 'Tags', value: { path: '/tags' }, suggestions: [
+        { value: 'bug-report', description: 'Main topic', recommended: true }, { value: 'beads', description: 'Mentions beads' }] }] });
+      await page.eval(`__e2e.focusView(); document.querySelector('.claudian-a2ui-tags input').focus()`);
+      await page.type('pas');
+      const options = await page.eval(`return [...document.querySelectorAll('.claudian-a2ui-tags [role=option]')].map(o => o.textContent.replace(/\\s+/g, ' ').trim())`);
+      assert.match(options[0], /^#paseo/);
+      assert.ok(options.some(o => /#pas$/.test(o)), 'offers to create the typed tag');
+      await page.press('Enter');
+      await page.type('#obsidian'); await page.press('Enter');
+      await page.type('brand new'); await page.press('Enter');
+      const badges = () => page.eval(`return [...document.querySelectorAll('.claudian-a2ui-tag > span:first-child')].map(b => b.textContent)`);
+      assert.deepEqual(await badges(), ['#paseo', '#Obsidian', '#brand-new']);
+      const stacked = () => page.eval(`return document.querySelector('.claudian-a2ui-tags-box').classList.contains('is-stacked')`);
+      assert.equal(await stacked(), false);
+      await page.click('.claudian-a2ui-tag-suggestion', 0);
+      assert.equal(await stacked(), true);
+      const field = await page.eval(`const box = document.querySelector('.claudian-a2ui-tags-box'), i = box.querySelector('input');
+        return { ratio: i.getBoundingClientRect().width / box.getBoundingClientRect().width };`);
+      assert.ok(field.ratio > 0.9, `field is ${field.ratio} of the box`);
+      await page.screenshot('tags');
+      await page.eval(`document.querySelector('.claudian-a2ui-tags input').focus()`);
+      await page.press('Backspace');
+      assert.deepEqual(await badges(), ['#paseo', '#Obsidian', '#brand-new']);
+      await page.click('.claudian-a2ui-form-button.mod-cta');
+      await page.until('__e2e.result', 'submit result');
+      const result = await page.eval('return __e2e.result');
+      assert.deepEqual(result, { status: 'submitted', values: { tags: ['paseo', 'Obsidian', 'brand-new'] } });
+      return result;
+    },
+    async 'escape closes the tag list first, then cancels the form'() {
+      await ask({ title: 'Escape', components: [{ id: 'root', component: 'TagPicker', value: { path: '/tags' } }] });
+      await page.eval(`__e2e.focusView(); document.querySelector('.claudian-a2ui-tags input').focus()`);
+      await page.type('ag');
+      const expanded = () => page.eval(`return document.querySelector('.claudian-a2ui-tags input').getAttribute('aria-expanded')`);
+      assert.equal(await expanded(), 'true');
+      await page.press('Escape');
+      assert.equal(await expanded(), 'false');
+      assert.equal(await page.eval(`return !!document.querySelector('.claudian-a2ui-form')`), true);
+      await page.press('Escape');
+      await page.until('__e2e.result', 'cancel result');
+      assert.deepEqual(await page.eval('return __e2e.result'), { status: 'cancelled' });
+    },
+  };
+}
+
+// ---------- run ----------
+
+async function main() {
+  const manifest = JSON.parse(readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  if (!flag('--no-build')) execFileSync('npm', ['run', 'build'], { cwd: ROOT, stdio: 'inherit' });
+  mkdirSync(ARTIFACTS, { recursive: true });
+  const work = mkdtempSync(path.join(tmpdir(), 'claudian-a2ui-e2e-'));
+  const vault = path.join(work, 'vault');
+  const configHome = path.join(work, 'config');
+  createVault(vault, manifest.id);
+  mkdirSync(path.join(configHome, 'obsidian'), { recursive: true });
+  writeFileSync(path.join(configHome, 'obsidian/obsidian.json'), JSON.stringify({ vaults: { a2uie2e: { path: vault, ts: Date.now(), open: true } }, updateDisabled: true }));
+
+  const env = { ...process.env, XDG_CONFIG_HOME: configHome, ELECTRON_OZONE_PLATFORM_HINT: 'x11' };
+  delete env.WAYLAND_DISPLAY;
+  const child = spawn('xvfb-run', ['-a', '-s', '-screen 0 1280x900x24', 'obsidian', '--ozone-platform=x11', `--remote-debugging-port=${PORT}`],
+    { env, detached: true, stdio: ['ignore', 'ignore', 'ignore'] });
+  const stop = () => { try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already gone */ } };
+  process.on('SIGINT', () => { stop(); process.exit(130); });
+
+  const results = [];
+  try {
+    const page = await Page.connect();
+    await page.until(`window.app?.vault?.adapter?.basePath === ${JSON.stringify(vault)}`, 'the temporary vault');
+    // A fresh vault asks whether to trust its author and starts in restricted mode. Answer the
+    // dialog, which would otherwise swallow the first real click, then load the pre-enabled plugin.
+    await page.until(`document.querySelector('.modal-container.mod-confirmation')`, 'the trust dialog');
+    await page.eval(`document.querySelector('.modal-container.mod-confirmation button:not(.mod-cancel)').click()`);
+    await page.until(`!document.querySelector('.modal-container')`, 'the trust dialog to close');
+    await page.eval(`await app.plugins.setEnable(true); await app.plugins.enablePlugin(${JSON.stringify(manifest.id)});`);
+    await page.until(`app.plugins.plugins[${JSON.stringify(manifest.id)}]`, 'the plugin to load', 60_000);
+    await page.until(`Object.keys(app.metadataCache.getTags()).length >= 6`, 'the vault tag index');
+    await page.eval(FORM_HELPERS.replace('PLUGIN_ID', manifest.id) + `await __e2e.plugin.views.activateView();`);
+    await page.until(`__e2e.plugin.views.getView()?.getActiveTab()`, 'the chat view');
+    for (const [name, run] of Object.entries(checks(page))) {
+      const started = Date.now();
+      try {
+        const detail = await run();
+        results.push({ name, ok: true, ms: Date.now() - started, ...(detail ? { detail } : {}) });
+      } catch (error) {
+        results.push({ name, ok: false, error: error.message });
+        await page.screenshot(`failed-${results.length}`).catch(() => {});
+        await page.eval(`document.querySelector('.claudian-a2ui-form-button:not(.mod-cta)')?.click()`).catch(() => {});
+      }
+    }
+  } finally {
+    stop();
+    await delay(500);
+    if (!flag('--keep')) rmSync(work, { recursive: true, force: true });
+  }
+  writeFileSync(path.join(ARTIFACTS, 'results.json'), JSON.stringify(results, null, 2));
+  for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok ? '' : `\n     ${r.error}`}`);
+  console.log(`\n${results.filter(r => r.ok).length}/${results.length} passed · artifacts: ${ARTIFACTS}`);
+  process.exitCode = results.every(r => r.ok) ? 0 : 1;
+}
+
+await main();

@@ -20,6 +20,7 @@
     "test": "node scripts/run-tests.js",
     "test:affected": "node scripts/run-affected-tests.mjs",
     "test:unit": "node scripts/run-vitest.js",
+    "test:e2e:a2ui-form": "node scripts/run-a2ui-form-e2e.mjs",
     "test:architecture": "node --test scripts/check-architecture-boundaries.test.mjs",
     "test:watch": "node scripts/run-vitest.js watch",
     "test:coverage": "node scripts/run-vitest.js --coverage",
