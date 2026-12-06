@@ -7,8 +7,8 @@ export const PREVIEWABLE_IMAGE_BUTTON_CLASS = 'claudian-previewable-image';
 /**
  * Images that belong to a control or a rendered diagram rather than to the Markdown itself:
  * authored links keep their own action, controls must not nest (a label already acts for its
- * input, such as a form option card), and Mermaid or another
- * plugin's code-block output is not a Markdown image.
+ * input, such as a form option card), and Mermaid or another plugin's code-block output is not
+ * a Markdown image.
  */
 const EXCLUDED_IMAGE_CONTAINERS = 'a, button, label, .claudian-mermaid, .mermaid, [class*="block-language-"]';
 

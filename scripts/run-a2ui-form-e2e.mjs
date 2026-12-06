@@ -24,7 +24,6 @@ const option = (name, fallback) => { const i = args.indexOf(name); return i >= 0
 const PORT = Number(option('--port', '9339'));
 const ARTIFACTS = path.resolve(option('--artifacts', path.join(ROOT, '.context/local/a2ui-e2e', new Date().toISOString().replace(/[:.]/g, '-'))));
 
-// ---------- fixtures ----------
 
 function png(rgb) {
   const size = 160;
@@ -56,7 +55,6 @@ function createVault(dir, pluginId) {
   }
 }
 
-// ---------- CDP ----------
 
 class Page {
   static async connect(timeoutMs = 60_000) {
@@ -111,7 +109,6 @@ class Page {
   }
 }
 
-// ---------- checks ----------
 
 const FORM_HELPERS = `
   window.__e2e ??= {};
@@ -237,7 +234,6 @@ function checks(page) {
   };
 }
 
-// ---------- run ----------
 
 async function main() {
   const manifest = JSON.parse(readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
