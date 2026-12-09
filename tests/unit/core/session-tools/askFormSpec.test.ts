@@ -741,6 +741,7 @@ describe('claudian_ask_user_form allowRequests and continuation calls', () => {
     expect(spec.description).toContain('allowRequests: true lets the user ask you mid-form');
     expect(spec.description).toContain('{status:"request", formId, request, values}');
     expect(spec.description).toContain('{formId, update?, reply?}');
+    expect(spec.description).toContain('<form_request formId="');
     expect(spec.description.length).toBeLessThan(2800);
     expect(Object.keys(spec.inputSchema.properties)).toEqual(expect.arrayContaining(['allowRequests', 'formId', 'update', 'reply']));
   });
