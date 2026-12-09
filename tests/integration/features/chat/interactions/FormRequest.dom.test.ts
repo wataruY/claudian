@@ -267,6 +267,29 @@ describe('A2UI form request', () => {
     await expect(result).resolves.toEqual({ status: 'submitted', values: expect.any(Object) });
   });
 
+  it('tells the agent a form the user cancelled will not answer, so it does not wait for one', async () => {
+    const { prompts, region, result, channel } = openForm();
+    ask(region(), 'Which env?');
+    const { formId } = await result as { formId: string };
+    fireEvent.click(within(region()).getByRole('button', { name: t('common.cancel') }));
+
+    const message = await prompts.continueForm({ formId, input: {} }, undefined, channel.late).then(() => '', (error: Error) => error.message);
+    expect(message).toContain('was cancelled by the user, so no answer will arrive. Do not wait for it.');
+    expect(message).not.toContain('<form_response>');
+  });
+
+  it('tells the agent a form the session closed will not answer, so it does not wait for one', async () => {
+    const { prompts, region, result, channel } = openForm();
+    ask(region(), 'Which env?');
+    const { formId } = await result as { formId: string };
+    channel.lifetime.abort();
+    await waitFor(() => expect(prompts.pendingCount).toBe(0));
+
+    const message = await prompts.continueForm({ formId, input: {} }, undefined, channel.late).then(() => '', (error: Error) => error.message);
+    expect(message).toContain('was closed without an answer, so none will arrive. Do not wait for it.');
+    expect(message).not.toContain('<form_response>');
+  });
+
   it('keeps a continued form attached to its new call, so Stop cancels it instead of detaching it', async () => {
     const { prompts, region, result, channel } = openForm();
     ask(region(), 'Q');
