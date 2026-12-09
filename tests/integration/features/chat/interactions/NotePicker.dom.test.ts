@@ -98,6 +98,29 @@ describe('NotePicker', () => {
     await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['notes/Design A.md'] } });
   });
 
+  it('resolves a typed note name on Enter after the listbox closed, to the one note it names', async () => {
+    const { region, input, result } = open(form({ suggestions: [] }), host(['notes/Design A.md', ...FILES]));
+    keystrokes(input, 'Design A');
+    fireEvent.blur(input);
+    input.focus();
+    press(input, 'Enter');
+    expect(badges(region)).toEqual(['Design A']);
+    expect(within(region).getByRole('status').textContent).toBe('');
+
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['notes/Design A.md'] } });
+  });
+
+  it('refuses a note name two folders share on Enter, and says it is ambiguous', () => {
+    const { region, input } = open(form({ suggestions: [] }), host(['a/Design A.md', 'b/Design A.md', ...FILES]));
+    keystrokes(input, 'Design A');
+    fireEvent.blur(input);
+    press(input, 'Enter');
+    expect(badges(region)).toEqual([]);
+    expect(within(region).getByRole('status').textContent).toBe(t('chat.form.notes.ambiguous', { name: 'Design A' }));
+    expect(input.value).toBe('Design A');
+  });
+
   it('types a link with a comma when allowUrls is set, and Enter adds it', async () => {
     const { region, input, result } = open(form({ allowUrls: true, suggestions: [] }));
     keystrokes(input, 'https://example.com/a,b');
