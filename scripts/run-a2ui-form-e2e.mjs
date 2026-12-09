@@ -218,6 +218,31 @@ function checks(page) {
       assert.deepEqual(result, { status: 'submitted', values: { tags: ['paseo', 'Obsidian', 'brand-new'] } });
       return result;
     },
+    async 'a list adds and removes rows with real clicks and submits them in order'() {
+      await ask({ title: 'Atoms', components: [
+        { id: 'root', component: 'List', addLabel: 'Add an Atom', children: { componentId: 'row', path: '/atoms' } },
+        { id: 'row', component: 'TextField', label: 'Type', value: { path: 'type' } },
+      ] });
+      await page.eval(`__e2e.focusView()`);
+      const rows = () => page.eval(`return document.querySelectorAll('.claudian-a2ui-list-row').length`);
+      await page.click('.claudian-a2ui-list-actions .claudian-a2ui-form-button');
+      await page.click('.claudian-a2ui-list-actions .claudian-a2ui-form-button');
+      assert.equal(await rows(), 2);
+      assert.equal(await page.eval(`return document.activeElement === document.querySelectorAll('.claudian-a2ui-list-row input')[1]`), true, 'Add focuses the new row');
+      await page.eval(`document.querySelectorAll('.claudian-a2ui-list-row input')[0].focus()`);
+      await page.type('Decision');
+      await page.eval(`document.querySelectorAll('.claudian-a2ui-list-row input')[1].focus()`);
+      await page.type('Finding');
+      await page.click('.claudian-a2ui-list-remove', 0);
+      assert.equal(await rows(), 1);
+      assert.equal(await page.eval(`return document.activeElement.value`), 'Finding', 'Remove focuses the row that moved up');
+      await page.screenshot('list');
+      await page.click('.claudian-a2ui-form-button.mod-cta');
+      await page.until('__e2e.result', 'submit result');
+      const result = await page.eval('return __e2e.result');
+      assert.deepEqual(result, { status: 'submitted', values: { atoms: [{ type: 'Finding' }] } });
+      return result;
+    },
     async 'escape closes the tag list first, then cancels the form'() {
       await ask({ title: 'Escape', components: [{ id: 'root', component: 'TagPicker', value: { path: '/tags' } }] });
       await page.eval(`__e2e.focusView(); document.querySelector('.claudian-a2ui-tags input').focus()`);
