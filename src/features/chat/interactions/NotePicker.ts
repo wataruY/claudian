@@ -34,6 +34,8 @@ function noteKind(allowUrls: boolean): CandidateKind {
       removeLabel: value => t('chat.form.notes.remove', { note: noteName(value) }),
       max: max => t('chat.form.notes.max', { max }),
     },
+    // Names and links hold spaces and commas, so only Enter and Tab add them.
+    commitKeys: [],
     normalize: raw => raw.trim(),
     key: value => value,
     refusal(value, item) {

@@ -43,6 +43,14 @@ function open(args: SessionToolAskFormArgs, formHost: AskFormHost | null = host(
 
 const type = (input: HTMLInputElement, text: string) => fireEvent.input(input, { target: { value: text } });
 const press = (input: HTMLElement, key: string) => fireEvent.keyDown(input, { key });
+/** Types one key at a time. jsdom has no default action for a key, so this inserts the character unless the picker prevented it, as a browser does. */
+function keystrokes(input: HTMLInputElement, text: string): void {
+  for (const key of text) {
+    if (!fireEvent.keyDown(input, { key })) continue;
+    input.value += key;
+    fireEvent.input(input);
+  }
+}
 const submit = (region: HTMLElement) => fireEvent.click(within(region).getByRole('button', { name: t('chat.form.submit') }));
 /** The text a name shows: its matched characters, without the folder dimmed after a note's name or the recommended marker. */
 const shownName = (nameEl: Element) => [...nameEl.childNodes]
@@ -76,6 +84,29 @@ describe('NotePicker', () => {
       status: 'submitted',
       values: { sources: ['records/rec-agent-view.md', 'records/rec-memo-base.md'] },
     });
+  });
+
+  it('types a note name with a space, and Enter adds the note', async () => {
+    const { region, input, result } = open(form({ suggestions: [] }), host(['notes/Design A.md', ...FILES]));
+    keystrokes(input, 'Design A');
+    expect(input.value).toBe('Design A');
+    expect(listed(region).map(row => rowName(row).name)).toEqual(['Design A']);
+    press(input, 'Enter');
+    expect(badges(region)).toEqual(['Design A']);
+
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['notes/Design A.md'] } });
+  });
+
+  it('types a link with a comma when allowUrls is set, and Enter adds it', async () => {
+    const { region, input, result } = open(form({ allowUrls: true, suggestions: [] }));
+    keystrokes(input, 'https://example.com/a,b');
+    expect(input.value).toBe('https://example.com/a,b');
+    press(input, 'Enter');
+    expect(badges(region)).toEqual(['https://example.com/a,b']);
+
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['https://example.com/a,b'] } });
   });
 
   it('matches the full path, so a folder name narrows the completion', () => {
@@ -119,6 +150,15 @@ describe('NotePicker', () => {
     await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['https://example.com/session/1'] } });
   });
 
+  it('leaves a suggestion the vault lacks out of the list, and Enter on its name only says so', () => {
+    const { region, input } = open(form({ suggestions: [{ value: 'records/gone.md', description: 'Deleted since' }] }));
+    type(input, 'gone');
+    expect(listed(region)).toHaveLength(0);
+    press(input, 'Enter');
+    expect(badges(region)).toEqual([]);
+    expect(within(region).getByRole('status').textContent).toBe(t('chat.form.notes.notInVault'));
+  });
+
   it('marks a suggestion the vault lacks as missing, and does not add it', () => {
     const { region, input } = open(form({ suggestions: [{ value: 'records/gone.md', description: 'Deleted since' }] }));
     const row = within(region).getByRole('checkbox', { name: /gone/ });
@@ -130,10 +170,11 @@ describe('NotePicker', () => {
     expect(input.value).toBe('');
   });
 
-  it('completes from the suggestions alone when there is no host', () => {
+  it('offers no completion without a host, and shows the suggestion as missing because the vault files are unknown', () => {
     const { region, input } = open(form(), null);
     type(input, 'rec');
-    expect(listed(region).map(row => rowName(row).name)).toEqual(['rec-memo-base']);
+    expect(listed(region)).toHaveLength(0);
+    expect(within(region).getByRole('checkbox', { name: /rec-memo-base/ }).getAttribute('aria-disabled')).toBe('true');
   });
 
   it('closes the listbox on the first Escape and cancels the form on the second', async () => {

@@ -38,6 +38,8 @@ export interface CandidateMessages {
  */
 export interface CandidateKind {
   readonly messages: CandidateMessages;
+  /** Keys that add the typed text besides Enter and Tab; any other key is typed as usual. */
+  readonly commitKeys: readonly string[];
   /** The canonical form of typed or picked text, before it is checked. */
   normalize(raw: string): string;
   /** Two values with the same key are the same entry. */
@@ -190,6 +192,11 @@ export class CandidatePicker {
     // Keys that confirm an IME composition must not add an entry.
     if (event.isComposing || event.key === 'Process') return;
     const text = this.inputEl.value;
+    if (this.#kind.commitKeys.includes(event.key)) {
+      event.preventDefault();
+      if (text.trim() !== '') this.#add(text);
+      return;
+    }
     switch (event.key) {
       case 'ArrowDown':
       case 'ArrowUp': {
@@ -209,11 +216,6 @@ export class CandidatePicker {
         else if (text.trim() !== '') this.#add(text);
         return;
       }
-      case ',':
-      case ' ':
-        event.preventDefault();
-        if (text.trim() !== '') this.#add(text);
-        return;
       case 'Backspace':
         if (text === '' && this.#selected.length > 0) {
           event.preventDefault();
@@ -312,7 +314,9 @@ export class CandidatePicker {
     const query = this.#kind.normalize(this.inputEl.value);
     const label = this.#kind.createLabel(query);
     const offerCreate = label !== undefined && query !== '' && !this.#known.has(this.#kind.key(query)) && !this.#has(query);
-    const candidates = [...this.#known.values()].filter(candidate => !this.#has(candidate.value));
+    // An entry that could not be added (a suggestion the vault lacks) is not offered; its suggestion row still says why.
+    const candidates = [...this.#known.values()]
+      .filter(candidate => !this.#has(candidate.value) && this.#kind.refusal(candidate.value, candidate) === undefined);
     const key = (value: string) => this.#kind.key(value);
     const rows: Row[] = rankCandidates(query, candidates, MAX_ROWS - (offerCreate ? 1 : 0), key)
       .map((match): Row => ({ kind: 'item', match }));

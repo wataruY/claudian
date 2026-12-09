@@ -25,6 +25,8 @@ function tagKind(allowNew: boolean): CandidateKind {
       removeLabel: tag => t('chat.form.tags.remove', { tag }),
       max: max => t('chat.form.tags.max', { max }),
     },
+    // A tag has no spaces, so space and comma end one; normalizeTag turns spaces into '-'.
+    commitKeys: [' ', ','],
     normalize: normalizeTag,
     key: tagKey,
     refusal(tag, item) {
