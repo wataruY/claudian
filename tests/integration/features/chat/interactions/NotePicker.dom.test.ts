@@ -178,6 +178,50 @@ describe('NotePicker', () => {
     await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['notes/Design A.md'] } });
   });
 
+  it('resolves a typed path that is exactly a vault path, though a note of that name sits in another folder', async () => {
+    const { region, input, result } = open(form({ suggestions: [] }), host(['README.md', 'docs/README.md', ...FILES]));
+    keystrokes(input, 'README.md');
+    fireEvent.blur(input);
+    input.focus();
+    press(input, 'Enter');
+    expect(badges(region)).toEqual(['README']);
+
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['README.md'] } });
+  });
+
+  it('refuses a bare name that two folders share, even when one of them is at the root', () => {
+    const { region, input } = open(form({ suggestions: [] }), host(['README.md', 'docs/README.md', ...FILES]));
+    keystrokes(input, 'README');
+    fireEvent.blur(input);
+    press(input, 'Enter');
+    expect(badges(region)).toEqual([]);
+    expect(within(region).getByRole('status').textContent).toBe(t('chat.form.notes.ambiguous', { name: 'README' }));
+  });
+
+  it('resolves a typed folder path in any case to the one note at that path', async () => {
+    const { region, input, result } = open(form({ suggestions: [] }), host(['README.md', 'docs/README.md', ...FILES]));
+    keystrokes(input, 'docs/readme');
+    fireEvent.blur(input);
+    input.focus();
+    press(input, 'Enter');
+    expect(badges(region)).toEqual(['README']);
+
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['docs/README.md'] } });
+  });
+
+  it('resolves a typed path to the file spelled exactly that way when a case-insensitive twin exists', async () => {
+    const { region, input, result } = open(form({ suggestions: [] }), host(['notes/Design A.md', 'notes/design a.md', ...FILES]));
+    keystrokes(input, 'notes/Design A.md');
+    fireEvent.blur(input);
+    input.focus();
+    press(input, 'Enter');
+
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['notes/Design A.md'] } });
+  });
+
   it('types a link with a comma when allowUrls is set, and Enter adds it', async () => {
     const { region, input, result } = open(form({ allowUrls: true, suggestions: [] }));
     keystrokes(input, 'https://example.com/a,b');
