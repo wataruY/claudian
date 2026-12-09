@@ -242,10 +242,10 @@ function missingRoot(entries: readonly Entry[]): string[] {
     : ['no component has id "root"; exactly one component must be the root.'];
 }
 
-export function formatProblems(problems: readonly string[]): string {
+export function formatProblems(problems: readonly string[], subject = 'form'): string {
   const noun = problems.length === 1 ? 'problem' : 'problems';
   const lines = problems.map((problem, index) => `${index + 1}. ${problem}`);
-  return [`${problems.length} ${noun} in the form:`, ...lines].join('\n');
+  return [`${problems.length} ${noun} in the ${subject}:`, ...lines].join('\n');
 }
 
 function describe({ index, item }: Entry): string {
