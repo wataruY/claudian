@@ -291,7 +291,7 @@ const ASK_FORM_DESCRIPTION = [
   'Text {text, variant?: h1|h2|h3|h4|h5|caption|body};',
   'TextField {label, value, variant?: shortText|longText|number|obscured};',
   'CheckBox {label, value};',
-  'ChoicePicker {label?, options: [{label, value, description?: Markdown, shows cards}], value, variant?: mutuallyExclusive|multipleSelection, displayStyle?: checkbox|chips};',
+  'ChoicePicker {label?, options: [{label, value? (default: label), description?: Markdown, shows cards}], value, variant?: mutuallyExclusive|multipleSelection, displayStyle?: checkbox|chips};',
   'TagPicker {label?, value, suggestions?: [{value, description?: why, plain text, no counts, recommended?}] max 5, allowNew?, max?}, vault tags with completion, value is an array of tags without "#";',
   'Slider {label?, min?, max, value};',
   'DateTimeInput {label?, value, enableDate?, enableTime?}.',
@@ -301,7 +301,7 @@ const ASK_FORM_DESCRIPTION = [
     'required also passes for false, so require a checkbox with its path as the condition.',
   'Text may be {"call": "formatString", "args": {"value": "Hi ${/user/name}"}}, which follows the data as the user edits; formatNumber, formatDate and pluralize also work.',
   'No buttons: Submit and Cancel are provided.',
-  'At most 60 components; errors say what to fix, so retry.',
+  'At most 60 components; errors list all problems.',
   'Returns {status: "submitted", values: <the data model>} with every bound key, or {status: "cancelled"}.',
 ].join(' ');
 

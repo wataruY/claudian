@@ -1,4 +1,8 @@
+import { decodeAskFormArgs } from '@/core/session-tools/askFormSpec';
 import { decodeSessionToolCall, SESSION_TOOL_SPECS } from '@/core/session-tools/sessionToolSpecs';
+
+import form0 from '../../../fixtures/a2ui/retrial-form-0.json';
+import form1 from '../../../fixtures/a2ui/retrial-form-1.json';
 
 const TOOL = 'claudian_ask_user_form';
 
@@ -297,5 +301,103 @@ describe('claudian_ask_user_form checks, expressions and model-facing errors', (
     ['a function call', { call: 'formatString', args: { value: 'x' } }],
   ])('rejects an input whose value is %s instead of a binding below the root', (_label, value) => {
     expect(errorOf(withComponents([field({ value })]))).toMatch(/"root".*(binding|path)/i);
+  });
+});
+
+describe('claudian_ask_user_form structural problems and option values', () => {
+  const structuralError = (args: unknown): string => {
+    const result = decodeAskFormArgs(args as Record<string, unknown>);
+    return result.ok ? '' : result.error;
+  };
+  const pickerOptions = (args: unknown) => (args as { components: { component: string; options?: { label: string; value?: unknown }[] }[] })
+    .components.filter(item => item.component === 'ChoicePicker')
+    .flatMap(item => item.options ?? []);
+
+  it('gives a ChoicePicker option without a value the value of its label', () => {
+    const result = decodeAskFormArgs({
+      components: [
+        { id: 'root', component: 'ChoicePicker', label: 'Pick', value: { path: '/pick' }, options: [{ label: 'Staging' }, { label: 'Prod', value: 'production' }] },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    expect(pickerOptions(result.ok ? result.args : undefined).map(option => option.value)).toEqual(['Staging', 'production']);
+  });
+
+  it('decodes retrial-form-0 once its shared children are placed by one container only', () => {
+    expect(pickerOptions(form0).some(option => option.value === undefined)).toBe(true);
+    const cleaned = structuredClone(form0) as { components: { id: string; children?: string[] }[] };
+    const root = cleaned.components.find(item => item.id === 'root')!;
+    root.children = root.children!.filter(id => !['theme', 'what', 'atoms'].includes(id));
+    const result = decodeAskFormArgs(cleaned);
+    expect(result.ok).toBe(true);
+    const options = pickerOptions(result.ok ? result.args : undefined);
+    expect(options).toHaveLength(pickerOptions(form0).length);
+    for (const option of options) expect(option.value).toBe(option.label);
+  });
+
+  it('reports the three shared children of retrial-form-0 in one message, without the option values', () => {
+    const error = structuralError(form0);
+    expect(error).toMatch(/^3 problems in "components":/);
+    for (const id of ['theme', 'what', 'atoms']) {
+      expect(error).toContain(`Component "${id}" is placed by both "root" and`);
+    }
+    expect(error).not.toMatch(/Expected string|options\./);
+  });
+
+  it('reports the missing id, the shared children and the stray path keys of retrial-form-1 in one message', () => {
+    const error = structuralError(form1);
+    expect(error).toMatch(/^10 problems in "components":/);
+    expect(error).toContain('components[2] (id "themeBox") refers to child \'theme\'');
+    expect(error).toContain('components[3] (TextField) has no string "id"');
+    expect(error).toContain('components[0] (id "root") refers to child \'theme\', which no component defines.');
+    for (const id of ['theme', 'what', 'atoms']) {
+      expect(error).toContain(`Component "${id}" is placed by both "root" and`);
+    }
+    for (const [type, id] of [['TextField', 'what'], ['CheckBox', 'draftOk'], ['TextField', 'atomsOther'], ['CheckBox', 'noGrounding']]) {
+      expect(error).toMatch(new RegExp(`component '${type}' \\(${id}\\): [^\\n]*'path'`));
+    }
+  });
+
+  it('reports the property errors of every component together, not only the first one', () => {
+    const error = structuralError({
+      components: [
+        { id: 'root', component: 'Column', children: ['a', 'b'] },
+        { id: 'a', component: 'TextField', label: 'A', value: { path: '/a' }, path: '/a' },
+        { id: 'b', component: 'CheckBox', label: 'B', value: { path: '/b' }, path: '/b' },
+      ],
+    });
+    expect(error).toMatch(/^2 problems in "components":/);
+    expect(error).toMatch(/'TextField' \(a\): [^\n]*'path'/);
+    expect(error).toMatch(/'CheckBox' \(b\): [^\n]*'path'/);
+  });
+
+  it('reports every structural problem of a form at once, with the supported components named once', () => {
+    const error = structuralError({
+      components: [
+        { id: 'top', component: 'Column', children: ['a', 'ghost'] },
+        { id: 'a', component: 'Text', text: 'x' },
+        { id: 'a', component: 'Text', text: 'y' },
+        { component: 'CheckBox', label: 'C', value: { path: '/c' } },
+        { id: 'b', component: 'Button', text: 'hi' },
+        { id: 'd', type: 'ChoicePicker', label: 'Pick' },
+        { id: 'e', component: 'Frobnicator' },
+        { id: 'holder', component: 'Card', child: 'a' },
+        'a string',
+      ],
+    });
+    expect(error).toMatch(/^9 problems in "components":/);
+    const planted = [
+      'components[8] must be an object.',
+      'no component has id "root"',
+      'refers to child \'ghost\', which no component defines.',
+      'duplicate id \'a\' on components[1] and components[2].',
+      'components[3] (CheckBox) has no string "id"',
+      'components[4] (id "b") has an unknown component "Button".',
+      'components[5] (id "d") has no "component" key.',
+      'components[6] (id "e") has an unknown component "Frobnicator".',
+      'Component "a" is placed by both "top" and "holder"',
+    ];
+    for (const problem of planted) expect(error).toContain(problem);
+    expect(error.match(/Supported components:/g)).toHaveLength(1);
   });
 });

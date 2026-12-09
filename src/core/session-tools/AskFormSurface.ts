@@ -2,6 +2,7 @@ import type { ComponentApi } from '@a2ui/web_core/catalog';
 import { MessageProcessor, STRICT_VALIDATION } from '@a2ui/web_core/processing';
 import { ComponentContext, GenericBinder } from '@a2ui/web_core/resolution';
 import type { SurfaceModel } from '@a2ui/web_core/state';
+import { PayloadValidator } from '@a2ui/web_core/validation';
 
 import { isSafeRegex } from '../../../node_modules/@a2ui/web_core/src/v0_9/basic_catalog/functions/safe_regex.js';
 import { ASK_FORM_CATALOG_ID, getAskFormCatalog } from './askFormCatalog';
@@ -50,6 +51,32 @@ export class AskFormSurface {
   }
 }
 
+/**
+ * web_core's property check for each component that has a string id and a catalog type, one
+ * problem per component. It is web_core's own `PayloadValidator`, the call `MessageProcessor` makes
+ * per component, so no schema is restated here. Child references and ids are checked by the
+ * structural pass in `askFormSpec.ts`.
+ */
+export function componentPropertyProblems(components: readonly unknown[]): string[] {
+  const validator = new PayloadValidator(getAskFormCatalog(), STRICT_VALIDATION);
+  const problems: string[] = [];
+  for (const component of components) {
+    if (!isCheckable(component)) continue;
+    try {
+      validator.validateComponent(component, undefined, {});
+    } catch (error) {
+      problems.push(explain(error));
+    }
+  }
+  return problems;
+}
+
+function isCheckable(component: unknown): component is Record<string, unknown> {
+  if (typeof component !== 'object' || component === null) return false;
+  const { id, component: type } = component as Record<string, unknown>;
+  return typeof id === 'string' && id !== '' && typeof type === 'string' && getAskFormCatalog().components.has(type);
+}
+
 /** Validates the form against the supported catalog and builds its surface; errors are model-facing. */
 export function createAskFormSurface(args: SessionToolAskFormArgs): AskFormSurfaceResult {
   const catalog = getAskFormCatalog();
@@ -94,8 +121,6 @@ function bindingPath(component: AskFormComponent): string | undefined {
 
 /** Rules web_core accepts but this renderer cannot honour. */
 function unsupportedUse(args: SessionToolAskFormArgs): string | undefined {
-  const shared = sharedChild(args);
-  if (shared) return shared;
   for (const component of args.components) {
     const label = `Component "${component.id}" (${component.component})`;
     if (component.validationRegexp !== undefined) {
@@ -144,32 +169,6 @@ function nonStringDescription(component: AskFormComponent): string | undefined {
   return option === undefined ? undefined : String(option.value);
 }
 
-/** The ids a container places: `child`, a `children` list, or a template's `componentId`. */
-function childIds(component: AskFormComponent): string[] {
-  const { child, children } = component;
-  if (typeof child === 'string') return [child];
-  if (Array.isArray(children)) return children.filter((id): id is string => typeof id === 'string');
-  if (typeof children === 'object' && children !== null && 'componentId' in children && typeof children.componentId === 'string') {
-    return [children.componentId];
-  }
-  return [];
-}
-
-/** The form is a tree: a component placed by two containers would render twice. */
-function sharedChild(args: SessionToolAskFormArgs): string | undefined {
-  const parents = new Map<string, string>();
-  for (const component of args.components) {
-    for (const id of childIds(component)) {
-      const first = parents.get(id);
-      if (first !== undefined) {
-        return `Component "${id}" is placed by both "${first}" and "${component.id}"; each component has one parent. Place it in one container only (an Explained already shows its child).`;
-      }
-      parents.set(id, component.id);
-    }
-  }
-  return undefined;
-}
-
 /** The first `regex` call pattern within `value` that web_core could never evaluate, found at any depth. */
 function unsafeRegexPattern(value: unknown): string | undefined {
   if (Array.isArray(value)) return value.map(unsafeRegexPattern).find(found => found !== undefined);
@@ -193,16 +192,11 @@ function seedInputs(surface: SurfaceModel<ComponentApi>, args: SessionToolAskFor
   }
 }
 
-const COMPONENT_NAMES = (): string => [...getAskFormCatalog().components.keys()].join(', ');
-
 /** web_core's message, with each schema alternative's repeat of the same complaint reduced to one. */
 function explain(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   const detail = /^([^]*?\)): ([^]*)$/.exec(message);
-  const unique = detail ? `${detail[1]}: ${firstPerPath(detail[2])}` : message;
-  return /^Unknown component type/.test(unique)
-    ? `${unique.replace(` in catalog '${ASK_FORM_CATALOG_ID}'`, '')} Supported components: ${COMPONENT_NAMES()}.`
-    : unique;
+  return detail ? `${detail[1]}: ${firstPerPath(detail[2])}` : message;
 }
 
 function firstPerPath(issues: string): string {
