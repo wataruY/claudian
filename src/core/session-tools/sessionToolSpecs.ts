@@ -280,8 +280,7 @@ const ASK_FORM_PROPERTIES = {
 
 const ASK_FORM_DESCRIPTION = [
   'Ask the user for structured input in an inline form; prefer it over AskUserQuestion.',
-  'It blocks until the user submits or cancels.',
-  'On timeout or cancel, end the turn; the answer arrives later as a <form_response> message.',
+  'It blocks until submit or cancel; on a timeout or harness cancel, end the turn and the answer arrives later as <form_response>.',
   'Build a flat "components" list of {id, component, ...props}; exactly one has id "root"; containers name children by id.',
   'Components:',
   'Column/Row {children: [ids], justify?, align?};',
@@ -302,7 +301,7 @@ const ASK_FORM_DESCRIPTION = [
   'A condition is a boolean binding or a call {"call", "args"}: required {value}, regex {value, pattern}, length and numeric {value, min?, max?}, email {value}, and/or {values}, not {value}.',
   'required passes for false, so bind a checkbox as the condition instead.',
   'Text may be {"call": "formatString", "args": {"value": "Hi ${/user/name}"}}, which follows the data; formatNumber, formatDate and pluralize too.',
-  'No buttons: Submit and Cancel are provided.',
+  'Submit and Cancel are built in.',
   'At most 60 components; a List template counts once; errors list every problem.',
   'Returns {status: "submitted", values} with every bound key, or {status: "cancelled"}.',
 ].join(' ');
