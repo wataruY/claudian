@@ -1,4 +1,4 @@
-import { isVaultPath, isWebUrl, vaultFolderPrefix } from '@/core/session-tools/obsidianNote';
+import { isVaultPath, isWebUrl, noteBaseName, vaultFolderPrefix } from '@/core/session-tools/obsidianNote';
 import { type CandidateKind, CandidatePicker, type CandidateSuggestion, writeHighlighted } from '@/features/chat/interactions/CandidatePicker';
 import { t } from '@/i18n/i18n';
 
@@ -18,7 +18,7 @@ export interface NotePickerConfig {
 
 /** A note's name for a badge or a row: its basename without ".md"; a link stays whole. */
 function noteName(value: string): string {
-  return isWebUrl(value) ? value : value.slice(value.lastIndexOf('/') + 1).replace(/\.md$/i, '');
+  return isWebUrl(value) ? value : noteBaseName(value);
 }
 
 /**

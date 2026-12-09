@@ -1,5 +1,6 @@
 import { isRecord, LIST_COMPONENT, listTemplateId, subtreeIds, templateMemberIds, valueAt } from '@/core/session-tools/askFormLists';
 import { type AskFormComponent, decodeAskFormArgs } from '@/core/session-tools/askFormSpec';
+import { isWebUrl, noteBaseName } from '@/core/session-tools/obsidianNote';
 import type { ToolCallInfo } from '@/core/types';
 import { renderLinesExpanded } from '@/features/chat/rendering/tools/toolContentPrimitives';
 import { t } from '@/i18n/i18n';
@@ -49,6 +50,9 @@ function formatValue(component: AskFormComponent, value: unknown): string {
   if (component.component === 'TextField' && component.variant === 'obscured') return value ? '••••' : '';
   if (component.component === 'TagPicker' && Array.isArray(value)) {
     return value.filter((tag): tag is string => typeof tag === 'string').map(tag => `#${tag}`).join(' ');
+  }
+  if (component.component === 'NotePicker' && Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === 'string').map(item => (isWebUrl(item) ? item : `[[${noteBaseName(item)}]]`)).join(' ');
   }
   if (component.component === 'ChoicePicker' && Array.isArray(value)) {
     const options = Array.isArray(component.options) ? component.options as { label?: unknown; value?: unknown }[] : [];

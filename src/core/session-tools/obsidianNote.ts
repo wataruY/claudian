@@ -26,3 +26,8 @@ export function isVaultFolder(value: string): boolean {
 export function vaultFolderPrefix(folder: string): string {
   return folder.endsWith('/') ? folder : `${folder}/`;
 }
+
+/** A vault path's note name as a wiki link shows it: the basename without ".md". */
+export function noteBaseName(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '');
+}

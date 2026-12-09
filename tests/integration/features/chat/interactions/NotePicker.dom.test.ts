@@ -6,6 +6,7 @@ import { fireEvent, within } from '@testing-library/dom';
 import type { SessionToolAskFormArgs } from '@/core/session-tools/askFormSpec';
 import { type AskFormHost } from '@/features/chat/interactions/InlineA2UIForm';
 import { SessionInteractions } from '@/features/chat/interactions/SessionInteractions';
+import { renderAskFormContent } from '@/features/chat/rendering/tools/askFormContent';
 import { t } from '@/i18n/i18n';
 
 afterEach(() => { document.body.replaceChildren(); });
@@ -151,5 +152,16 @@ describe('NotePicker', () => {
     const { parent, input } = open(form());
     type(input, 'agent');
     expect(await axe(parent)).toHaveNoViolations();
+  });
+});
+
+describe('NotePicker in the transcript', () => {
+  it('shows each note as a wiki link to its basename and each link as typed', () => {
+    const container = document.body.createDiv();
+    renderAskFormContent(container, {
+      input: form() as unknown as Record<string, unknown>,
+      result: JSON.stringify({ status: 'submitted', values: { sources: ['records/rec-agent-view.md', 'https://example.com/s/1'] } }),
+    });
+    expect(container.querySelector('dd')!.textContent).toBe('[[rec-agent-view]] https://example.com/s/1');
   });
 });
