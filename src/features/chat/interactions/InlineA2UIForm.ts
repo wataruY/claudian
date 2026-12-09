@@ -115,7 +115,7 @@ class FormScope {
 
 /** What the form reports from its own controls: a submit or a cancel, or a question for the agent. */
 export type InlineFormAction =
-  | { readonly status: 'submitted'; readonly values: Readonly<Record<string, unknown>> }
+  | { readonly status: 'submitted' }
   | { readonly status: 'cancelled' }
   | { readonly status: 'asked'; readonly request: string };
 
@@ -127,6 +127,8 @@ export interface InlineFormView {
   readonly reply?: string;
   /** Whether the ask box shows: the form allows requests and a late channel can carry them. */
   readonly canAsk: boolean;
+  /** Whether a question is sending: Ask stays off until it lands. */
+  readonly askBusy: boolean;
 }
 
 /** Renders an A2UI form inline in the chat view; the surface owns the data and the checks, the session owns the surface. */
@@ -136,6 +138,7 @@ export class InlineA2UIForm {
   private noteEl: HTMLElement | null = null;
   private askInputEl: HTMLTextAreaElement | null = null;
   private askButtonEl: HTMLButtonElement | null = null;
+  private askBusy: boolean;
   private readonly root = new FormScope();
   private readonly boundKeyDown: (event: KeyboardEvent) => void;
 
@@ -149,6 +152,7 @@ export class InlineA2UIForm {
     private readonly host?: AskFormHost,
   ) {
     this.containerEl = containerEl;
+    this.askBusy = view.askBusy;
     this.boundKeyDown = event => {
       if (event.key !== 'Escape') return;
       this.#escape();
@@ -201,10 +205,16 @@ export class InlineA2UIForm {
     this.noteEl.hidden = note === undefined;
   }
 
+  /** Turns Ask off while a question sends, and on again when it lands or fails. */
+  setAskBusy(busy: boolean): void {
+    this.askBusy = busy;
+    this.#syncAskButton();
+  }
+
   /** Empties the ask box once its question went out. */
   clearRequest(): void {
     if (this.askInputEl) this.askInputEl.value = '';
-    if (this.askButtonEl) this.askButtonEl.disabled = true;
+    this.#syncAskButton();
   }
 
   get element(): HTMLElement | null { return this.rootEl; }
@@ -258,11 +268,16 @@ export class InlineA2UIForm {
     askEl.createEl('label', { cls: 'claudian-a2ui-label', text: t('chat.form.ask.label'), attr: { for: id } });
     const inputEl = askEl.createEl('textarea', { cls: 'claudian-a2ui-input', attr: { id, rows: '2', placeholder: t('chat.form.ask.placeholder') } });
     const buttonEl = askEl.createEl('button', { cls: 'claudian-a2ui-form-button', text: t('chat.form.ask.submit'), attr: { type: 'button' } });
-    buttonEl.disabled = true;
-    inputEl.addEventListener('input', () => { buttonEl.disabled = inputEl.value.trim() === ''; });
-    buttonEl.addEventListener('click', () => this.#ask(inputEl.value));
     this.askInputEl = inputEl;
     this.askButtonEl = buttonEl;
+    this.#syncAskButton();
+    inputEl.addEventListener('input', () => this.#syncAskButton());
+    buttonEl.addEventListener('click', () => this.#ask(inputEl.value));
+  }
+
+  /** Ask is on only for a non-empty question while no question is sending. */
+  #syncAskButton(): void {
+    if (this.askButtonEl) this.askButtonEl.disabled = this.askBusy || (this.askInputEl?.value.trim() ?? '') === '';
   }
 
   #ask(text: string): void {
@@ -283,7 +298,7 @@ export class InlineA2UIForm {
       failing[0].focusEl.focus();
       return;
     }
-    this.onDone({ status: 'submitted', values: this.surface.values() });
+    this.onDone({ status: 'submitted' });
   }
 
   #showProblems(field: FormField, props: AskFormProps): void {

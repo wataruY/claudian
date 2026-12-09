@@ -56,7 +56,7 @@ const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 /** The form's ask box: the textarea and the Ask button. */
 const askBox = (region: HTMLElement) => ({
   input: within(region).getByRole('textbox', { name: t('chat.form.ask.label') }) as HTMLTextAreaElement,
-  button: within(region).getByRole('button', { name: t('chat.form.ask.submit') }),
+  button: within(region).getByRole('button', { name: t('chat.form.ask.submit') }) as HTMLButtonElement,
 });
 
 function ask(region: HTMLElement, request: string) {
