@@ -40,7 +40,7 @@ function tagKind(allowNew: boolean): CandidateKind {
       if (item.count > 0) el.createSpan({ cls: 'claudian-a2ui-tag-count', text: String(item.count), attr: { title: t('chat.form.tags.uses', { count: item.count }) } });
       else el.createSpan({ cls: 'claudian-a2ui-tag-count is-new', text: t('chat.form.tags.new') });
     },
-    renderBadgeMark(el, item) {
+    renderBadgeMark(el, _value, item) {
       if (item === undefined) el.createSpan({ cls: 'claudian-a2ui-tag-new', text: t('chat.form.tags.new') });
     },
   };

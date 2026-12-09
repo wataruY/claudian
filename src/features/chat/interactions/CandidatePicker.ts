@@ -52,8 +52,8 @@ export interface CandidateKind {
   renderName(el: HTMLElement, value: string, positions: readonly number[]): void;
   /** Writes what a listed row shows after its name: a usage count or a marker. */
   renderMeta(el: HTMLElement, item: CandidateItem): void;
-  /** Writes the marker a badge shows; `item` is undefined for an entry neither the vault nor a suggestion has. */
-  renderBadgeMark(el: HTMLElement, item: CandidateItem | undefined): void;
+  /** Writes the marker a badge for `value` shows; `item` is undefined for an entry neither the vault nor a suggestion has. */
+  renderBadgeMark(el: HTMLElement, value: string, item: CandidateItem | undefined): void;
 }
 
 export interface CandidatePickerConfig {
@@ -253,7 +253,7 @@ export class CandidatePicker {
       const item = this.#known.get(this.#config.kind.key(value));
       const badgeEl = this.#boxEl.createDiv({ cls: 'claudian-a2ui-tag', attr: item?.reason ? { title: item.reason } : {} });
       this.#config.kind.renderName(badgeEl.createSpan(), value, []);
-      this.#config.kind.renderBadgeMark(badgeEl, item);
+      this.#config.kind.renderBadgeMark(badgeEl, value, item);
       const removeEl = badgeEl.createEl('button', {
         cls: 'claudian-a2ui-tag-remove', text: '×', attr: { type: 'button', tabindex: '-1', 'aria-label': this.#config.kind.messages.removeLabel(value) },
       });

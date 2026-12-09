@@ -8,8 +8,8 @@ export interface NotePickerConfig {
   /** The input's id, so the field's label can point at it. */
   readonly id: string;
   readonly suggestions: readonly NoteSuggestion[];
-  /** Vault file paths from the host; the folder limit is applied here. */
-  readonly vaultFiles: readonly string[];
+  /** Vault file paths from the host, or undefined without one; the folder limit is applied here. */
+  readonly vaultFiles: readonly string[] | undefined;
   readonly folder?: string;
   readonly allowUrls: boolean;
   readonly max?: number;
@@ -25,7 +25,7 @@ function noteName(value: string): string {
  * Vault paths, plus http(s) links when `allowUrls`. A path must be one the vault holds, so a suggested
  * path that is missing cannot be added; a link is any URL the user types.
  */
-function noteKind(allowUrls: boolean): CandidateKind {
+function noteKind(allowUrls: boolean, vaultKnown: boolean): CandidateKind {
   return {
     messages: {
       placeholder: t('chat.form.notes.input'),
@@ -56,7 +56,10 @@ function noteKind(allowUrls: boolean): CandidateKind {
     renderMeta(el, item) {
       if (!item.inVault && !isWebUrl(item.value)) el.createSpan({ cls: 'claudian-a2ui-note-missing', text: t('chat.form.notes.missing') });
     },
-    renderBadgeMark: () => undefined,
+    // A badge the vault cannot confirm is marked, as a suggestion row is; without a host nothing is known, so nothing is.
+    renderBadgeMark(el, value, item) {
+      if (vaultKnown && !isWebUrl(value) && item?.inVault !== true) el.createSpan({ cls: 'claudian-a2ui-note-missing', text: t('chat.form.notes.missing') });
+    },
   };
 }
 
@@ -64,10 +67,10 @@ function noteKind(allowUrls: boolean): CandidateKind {
 export class NotePicker extends CandidatePicker {
   constructor(parentEl: HTMLElement, config: NotePickerConfig) {
     const prefix = config.folder === undefined ? '' : vaultFolderPrefix(config.folder);
-    const files = config.vaultFiles.filter(path => path.startsWith(prefix));
+    const files = (config.vaultFiles ?? []).filter(path => path.startsWith(prefix));
     super(parentEl, {
       id: config.id,
-      kind: noteKind(config.allowUrls),
+      kind: noteKind(config.allowUrls, config.vaultFiles !== undefined),
       suggestions: config.suggestions,
       vault: new Map(files.map((path): [string, number] => [path, 0])),
       max: config.max,

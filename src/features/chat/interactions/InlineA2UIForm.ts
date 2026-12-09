@@ -486,7 +486,7 @@ export class InlineA2UIForm {
       return new NotePicker(fieldEl, {
         id,
         suggestions: Array.isArray(suggestions) ? suggestions as NoteSuggestion[] : [],
-        vaultFiles: this.host?.vaultFiles() ?? [],
+        vaultFiles: this.host?.vaultFiles(),
         folder: typeof folder === 'string' ? folder : undefined,
         allowUrls: allowUrls === true,
         max: typeof max === 'number' ? max : undefined,
