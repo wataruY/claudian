@@ -1,0 +1,254 @@
+{
+ "title": "記録の聞き取り (record-interview 再試験)",
+ "components": [
+  {
+   "id": "root",
+   "component": "Column",
+   "children": [
+    "note",
+    "themeBox",
+    "theme",
+    "project",
+    "workitem",
+    "whatBox",
+    "what",
+    "draftOk",
+    "atomsBox",
+    "atoms",
+    "atomsOther",
+    "noGrounding",
+    "continues"
+   ]
+  },
+  {
+   "id": "note",
+   "component": "Text",
+   "text": "メモ: agent-view を読めなかった (MCP 接続に失敗した)。文脈は bd、git log、記録の検索から集めた。",
+   "variant": "caption"
+  },
+  {
+   "id": "themeBox",
+   "component": "Explained",
+   "child": "theme",
+   "description": "題の候補 (Agent の提案): ① record-interview 再試験: vault の Claudian を fork release に上げて通す ② Claudian バージョンアップ後の record-interview 再試験"
+  },
+  {
+   "id": "theme",
+   "component": "TextField",
+   "label": "主題",
+   "value": {
+    "path": "/title"
+   }
+  },
+  {
+   "id": "project",
+   "component": "ChoicePicker",
+   "label": "project (namespace)",
+   "variant": "mutuallyExclusive",
+   "value": {
+    "path": "/project"
+   },
+   "options": [
+    {
+     "label": "memo-base",
+     "description": "この作業は memo-base の中 (record-interview Skill、記録、bd issue はすべて memo-base)。今回の作業項目も memo-base-8my.2"
+    },
+    {
+     "label": "claudian"
+    },
+    {
+     "label": "krita-comfy-bridge2"
+    },
+    {
+     "label": "obsidian-dump-form2"
+    },
+    {
+     "label": "comfy-workflow-lang"
+    },
+    {
+     "label": "modellib"
+    },
+    {
+     "label": "paseo-plugins"
+    },
+    {
+     "label": "paseo"
+    },
+    {
+     "label": "krita-comfy-bridge"
+    },
+    {
+     "label": "krita-pi-menu"
+    },
+    {
+     "label": "forma-exapmel"
+    },
+    {
+     "label": "pstack-claude"
+    },
+    {
+     "label": "deepseek-harness-desktop"
+    },
+    {
+     "label": "pbr-rubber-simulator"
+    }
+   ]
+  },
+  {
+   "id": "workitem",
+   "component": "ChoicePicker",
+   "label": "work item",
+   "variant": "mutuallyExclusive",
+   "value": {
+    "path": "/workitem"
+   },
+   "options": [
+    {
+     "label": "memo-base-8my.2",
+     "description": "in_progress ・ 人間が Claudian の A2UI フォームで記録を書く (まず Skill だけで試す)。notes: 初回通し試験 (pi) は書き込みまで届いた。欄の二重表示は Skill を直した。次: vault の Claudian を fork release に上げて再試験 ← 今回がこれ"
+    },
+    {
+     "label": "memo-base-8my",
+     "description": "open (epic) ・ 人間が記録を読み・確かめ・書く UI (Obsidian と web)"
+    },
+    {
+     "label": "memo-base-e8m",
+     "description": "open ・ 人間が records を書く Obsidian plugin (form 入力) を設計する"
+    },
+    {
+     "label": "memo-base-ig0",
+     "description": "open ・ H4: 選んだ確認 UI の実装"
+    },
+    {
+     "label": "memo-base-8my.1",
+     "description": "open ・ 人手の判定を Obsidian のノートと Base で付ける仕組み"
+    },
+    {
+     "label": "memo-base-226",
+     "description": "open ・ 案: 画像・音声・動画を Evidence の本体として統合する"
+    },
+    {
+     "label": "memo-base-236",
+     "description": "open ・ manuals/ の補助道具: 一覧・frontmatter 絞り込み・lint"
+    },
+    {
+     "label": "なし"
+    }
+   ]
+  },
+  {
+   "id": "whatBox",
+   "component": "Explained",
+   "child": "what",
+   "description": "下書き (Agent の提案、そのまま使えます):\n\n> 初回通し試験 ([[rec-memo-base-20261209-record-interview-trial-findings]]) で欄の二重表示とスクロール不可が出た後、vault の Claudian を fork release に上げて /record-interview を再試験した。二重表示の原因は Skill の書き方 (Explained の child を Column にも並べた) と古い Claudian 2.3.51 で、Skill は直済み。今回の結果は (二重表示の再発有無・スクロール・その他) を本人が書く。\n\n下の欄は空にしています。下書きのままで良ければチェックを、自分の表現に直すならここに書いてください。"
+  },
+  {
+   "id": "what",
+   "component": "TextField",
+   "label": "何をして何が分かったか",
+   "value": {
+    "path": "/what"
+   },
+   "variant": "longText"
+  },
+  {
+   "id": "draftOk",
+   "component": "CheckBox",
+   "label": "下書きのままでよい",
+   "value": {
+    "path": "/draftOk"
+   }
+  },
+  {
+   "id": "atomsBox",
+   "component": "Explained",
+   "child": "atoms",
+   "description": "Atom の候補は記録と bd の notes から集めた。今回の記録に残すものを選んでください (複数可)。"
+  },
+  {
+   "id": "atoms",
+   "component": "ChoicePicker",
+   "label": "Atom の候補",
+   "variant": "multipleSelection",
+   "value": {
+    "path": "/atoms"
+   },
+   "options": [
+    {
+     "label": "Finding: 再試験は record write まで通し、欄の二重表示は再発しない",
+     "description": "初回試験 (rec-memo-base-20261209-record-interview-trial-findings) で二重表示は Skill の書き方と vault の古い Claudian 2.3.51 が原因。Skill は直済みで、次は vault の Claudian を fork release に上げて再試験。今回の試験がその確認"
+    },
+    {
+     "label": "NextAction: vault の Claudian を fork release に上げて再試験する",
+     "description": "rec-memo-base-20261209-record-interview-trial-findings の NextAction。今回の試験がそれを実行"
+    },
+    {
+     "label": "Decision: AI が文にした記録は frontmatter (generated_by kind: human + assisted_by) で示す",
+     "description": "docs/spec-deltas/5-4-ai-assisted-provenance.md、commit 5c90ef3 (2026-12-09 本人決定)。rec-memo-base-20261209-ai-assisted-provenance"
+    },
+    {
+     "label": "Decision: Agent の提案をフォームの初期値 (data) に入れず、suggestions や説明として見せる",
+     "description": "bd memo-base-8my.2 notes (2026-12-09 本人決定)。rec-memo-base-20261209-ai-assisted-provenance"
+    },
+    {
+     "label": "Finding: フォームの道具名は provider で変わる (pi: claudian_ask_user_form / Claude: mcp__claudian_sessions__askForm)",
+     "description": "rec-memo-base-20261209-record-interview-skill"
+    },
+    {
+     "label": "OpenQuestion: 試して足りなかった所 (Atom の可変個数、rec/code 参照の選択、grounding) をどう部品にするか",
+     "description": "bd memo-base-8my.2 description: 足りない所だけ記録用の部品にする。部品は fork の catalog に直接足さず、plugin API に口を作る案を先に比べる"
+    }
+   ]
+  },
+  {
+   "id": "atomsOther",
+   "component": "TextField",
+   "label": "候補にない Atom (1 行 1 つ、型を頭に。例: Decision: ... / Failure: ...)",
+   "value": {
+    "path": "/atomsOther"
+   },
+   "variant": "longText"
+  },
+  {
+   "id": "noGrounding",
+   "component": "CheckBox",
+   "label": "根拠のない主張がある",
+   "value": {
+    "path": "/noGrounding"
+   }
+  },
+  {
+   "id": "continues",
+   "component": "ChoicePicker",
+   "label": "前の記録の続き",
+   "variant": "mutuallyExclusive",
+   "value": {
+    "path": "/continues"
+   },
+   "options": [
+    {
+     "label": "rec-memo-base-20261209-record-interview-trial-findings",
+     "description": "同じ work item (memo-base-8my.2) の最新の記録。主題: 初回通し試験で欄の二重表示が出た。NextAction が今回の再試験"
+    },
+    {
+     "label": "rec-memo-base-20261209-record-interview-skill",
+     "description": "同じ item の記録 (Skill の試作と事前検査)。上記より古い"
+    },
+    {
+     "label": "なし"
+    }
+   ]
+  }
+ ],
+ "data": {
+  "title": "",
+  "project": [],
+  "workitem": [],
+  "what": "",
+  "draftOk": false,
+  "atoms": [],
+  "atomsOther": "",
+  "noGrounding": false,
+  "continues": []
+ }
+}
