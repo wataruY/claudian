@@ -172,6 +172,34 @@ describe('A2UI form request', () => {
     expect(askBox(region()).input.value).toBe('Second question');
   });
 
+  it('leaves a draft in the ask box of a form shown again when a question from the old box lands', async () => {
+    const held = heldSend();
+    const { prompts, region, result, channel } = openForm(held.send);
+    ask(region(), 'First question');
+    await result;
+
+    ask(region(), 'Second question');
+    prompts.detachPresentation();
+    prompts.setActive(true);
+    fireEvent.input(askBox(region()).input, { target: { value: 'A new draft' } });
+
+    held.land();
+    await flush();
+    expect(channel.sent).toHaveLength(1);
+    expect(askBox(region()).input.value).toBe('A new draft');
+  });
+
+  it('refuses a continuation while the question of its form is still sending', async () => {
+    const held = heldSend();
+    const { prompts, region, result, channel } = openForm(held.send);
+    ask(region(), 'First question');
+    const { formId } = await result as { formId: string };
+
+    ask(region(), 'Second question');
+    await expect(prompts.continueForm({ formId, input: {} }, undefined, channel.late)).rejects.toThrow('its request is still being sent');
+    held.land();
+  });
+
   it('shows the note of the phase an answer was sent from, also after the form is shown again while it sends', async () => {
     const held = heldSend();
     const { prompts, region, result } = openForm(held.send);
