@@ -33,15 +33,25 @@ function lateChannel(send: (message: LateFormMessage) => Promise<void> = async (
   return { late, sent, nativeCancel, lifetime };
 }
 
-function openForm() {
+function openForm(send?: (message: LateFormMessage) => Promise<void>) {
   const parent = document.body.createDiv();
   const prompts = new SessionInteractions({ getPromptParentEl: () => parent });
   const run = new AbortController();
-  const channel = lateChannel();
+  const channel = lateChannel(send);
   const result = prompts.askForm('form-1', FORM, run.signal, channel.late);
   const region = () => within(parent).getByRole('region', { name: FORM.title! });
   return { parent, prompts, run, channel, result, region };
 }
+
+/** A send the test settles by hand, so a request stays in flight until `land` or `fail` runs. */
+function heldSend() {
+  let settle!: { resolve(): void; reject(error: Error): void };
+  const send = () => new Promise<void>((resolve, reject) => { settle = { resolve, reject }; });
+  return { send, land: () => settle.resolve(), fail: (error: Error) => settle.reject(error) };
+}
+
+/** Lets the promise chain of a settled send run. */
+const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
 /** The form's ask box: the textarea and the Ask button. */
 const askBox = (region: HTMLElement) => ({
@@ -126,6 +136,56 @@ describe('A2UI form request', () => {
     expect(channel.sent[0]).toEqual({ kind: 'request', formId, title: 'Release', request: 'Second question', values: expect.any(Object) });
     expect(prompts.pendingCount).toBe(1);
     prompts.dismissAll();
+  });
+
+  it('sends one request while the last one is still sending, and Ask stays off until it lands', async () => {
+    const held = heldSend();
+    const { region, result, channel } = openForm(held.send);
+    ask(region(), 'First question');
+    await result;
+
+    ask(region(), 'Second question');
+    fireEvent.input(askBox(region()).input, { target: { value: 'Third question' } });
+    fireEvent.click(askBox(region()).button);
+
+    expect(channel.sent).toHaveLength(1);
+    expect(channel.sent[0]).toMatchObject({ kind: 'request', request: 'Second question' });
+    expect(askBox(region()).button.disabled).toBe(true);
+
+    held.land();
+    await flush();
+    expect(within(region()).getByText(t('chat.form.awaitingNote'))).toBeTruthy();
+    expect(channel.sent).toHaveLength(1);
+  });
+
+  it('turns Ask back on, and keeps the typed question, when the request fails to send', async () => {
+    const held = heldSend();
+    const { region, result } = openForm(held.send);
+    ask(region(), 'First question');
+    await result;
+
+    ask(region(), 'Second question');
+    held.fail(new Error('offline'));
+    await flush();
+
+    expect(askBox(region()).button.disabled).toBe(false);
+    expect(askBox(region()).input.value).toBe('Second question');
+  });
+
+  it('shows the note of the phase an answer was sent from, also after the form is shown again while it sends', async () => {
+    const held = heldSend();
+    const { prompts, region, result } = openForm(held.send);
+    ask(region(), 'Which env?');
+    await result;
+
+    fireEvent.click(within(region()).getByRole('radio', { name: 'Prod' }));
+    submit(region());
+    prompts.detachPresentation();
+    prompts.setActive(true);
+
+    expect(within(region()).getByText(t('chat.form.awaitingNote'))).toBeTruthy();
+    expect(within(region()).queryByText(t('chat.form.detachedNote'))).toBeNull();
+    held.land();
   });
 
   it('sends an ask from a detached form as a request, and then the agent can continue that form', async () => {
