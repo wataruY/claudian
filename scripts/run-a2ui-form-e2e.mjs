@@ -328,6 +328,18 @@ function checks(page) {
       assert.deepEqual(result, { status: 'submitted', values: { sources: ['notes/Huge.md', 'notes/Design A.md'] } });
       return result;
     },
+    async 'a number input keeps the values the number rule accepts and drops the rest'() {
+      // The rule in askFormSpec and AskFormSurface is the HTML number grammar; the browser decides what an input keeps.
+      const kept = await page.eval(`const input = document.createElement('input'); input.type = 'number'; document.body.append(input);
+        const out = { kept: [], dropped: [] };
+        for (const value of ['12', '-3.5', '1e3', '.5', '2E-4', '', 'about 5', '5.', '+5', ' 5', '1,000', 'Infinity']) {
+          input.value = value;
+          (input.value === value ? out.kept : out.dropped).push(value);
+        }
+        input.remove(); return out;`);
+      assert.deepEqual(kept, { kept: ['12', '-3.5', '1e3', '.5', '2E-4', ''], dropped: ['about 5', '5.', '+5', ' 5', '1,000', 'Infinity'] });
+      return kept;
+    },
     async 'enter takes a typed note name after the list closed on blur'() {
       await ask({ title: 'Closed', components: [{ id: 'root', component: 'NotePicker', label: 'Sources', value: { path: '/sources' }, folder: 'notes/', suggestions: [] }] });
       await page.eval(`__e2e.focusView(); document.querySelector('.claudian-a2ui-tags input').focus()`);
