@@ -247,6 +247,7 @@
       "title": "Formulaire",
       "submit": "Envoyer",
       "cancelled": "Annulé",
+      "submitted": "Envoyé",
       "detachedNote": "Cette demande a expiré. Votre réponse sera envoyée dans un nouveau message.",
       "askFailed": "Impossible d'envoyer la question : {error}",
       "awaitingNote": "Envoyer transmet votre réponse dans un nouveau message.",

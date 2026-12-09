@@ -247,6 +247,7 @@
       "title": "Formulario",
       "submit": "Enviar",
       "cancelled": "Cancelado",
+      "submitted": "Enviado",
       "detachedNote": "Esta solicitud caducó. Tu respuesta se enviará como un mensaje nuevo.",
       "askFailed": "No se pudo enviar la pregunta: {error}",
       "awaitingNote": "Enviar manda tu respuesta como un mensaje nuevo.",

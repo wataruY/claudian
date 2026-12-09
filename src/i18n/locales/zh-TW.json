@@ -247,6 +247,7 @@
       "title": "表單",
       "submit": "送出",
       "cancelled": "已取消",
+      "submitted": "已送出",
       "detachedNote": "此請求已逾時。你的回答將作為新訊息傳送。",
       "askFailed": "無法傳送問題：{error}",
       "awaitingNote": "提交會把你的回答以新訊息傳送。",

@@ -247,6 +247,7 @@
       "title": "Formular",
       "submit": "Absenden",
       "cancelled": "Abgebrochen",
+      "submitted": "Abgeschickt",
       "detachedNote": "Diese Anfrage ist abgelaufen. Deine Antwort wird als neue Nachricht gesendet.",
       "askFailed": "Die Frage konnte nicht gesendet werden: {error}",
       "awaitingNote": "Mit Senden geht deine Antwort als neue Nachricht raus.",

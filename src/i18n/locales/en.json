@@ -247,6 +247,7 @@
       "title": "Form",
       "submit": "Submit",
       "cancelled": "Cancelled",
+      "submitted": "Submitted",
       "detachedNote": "This request timed out. Your answer will be sent as a new message.",
       "askFailed": "Could not send the question: {error}",
       "awaitingNote": "Submit sends your answer as a new message.",

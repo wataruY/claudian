@@ -97,12 +97,12 @@ export function renderAskFormContent(container: HTMLElement, tool: ToolSnapshot)
     renderLinesExpanded(root, tool.result ?? '', 20);
     return;
   }
-  if (outcome?.status === 'cancelled') {
-    root.createDiv({ cls: 'claudian-tool-empty', text: t('chat.form.cancelled') });
-    return;
-  }
   if ('formId' in decoded.call) {
     renderContinuation(root, decoded.call.input, outcome);
+    return;
+  }
+  if (outcome?.status === 'cancelled') {
+    root.createDiv({ cls: 'claudian-tool-empty', text: t('chat.form.cancelled') });
     return;
   }
   const { components } = decoded.call;
@@ -129,8 +129,8 @@ function appendRequest(fields: HTMLElement, request: string): void {
 }
 
 /**
- * A continuation names its form by formId and carries no components, so nothing labels its answers:
- * each key is its label, and the reply that came with the update shows first.
+ * A continuation names its form by formId and carries no components, so its card cannot label the
+ * answers, and the answers are the user's input. The card shows the reply and the outcome, never the values.
  */
 function renderContinuation(root: HTMLElement, input: Readonly<Record<string, unknown>>, outcome: FormOutcome | null): void {
   const fields = root.createEl('dl', { cls: 'claudian-session-tool-fields' });
@@ -139,27 +139,6 @@ function renderContinuation(root: HTMLElement, input: Readonly<Record<string, un
     fields.createEl('dd', { text: input.reply });
   }
   if (outcome?.status === 'request') appendRequest(fields, outcome.request);
-  if (outcome?.status === 'submitted' || outcome?.status === 'request') {
-    for (const [key, value] of Object.entries(outcome.values)) appendAnswer(fields, key, value);
-  }
-}
-
-/** A List's rows read as "1. type" pairs; every other value is shown as plain text. */
-function appendAnswer(fields: HTMLElement, label: string, value: unknown): void {
-  if (Array.isArray(value) && value.some(isRecord)) {
-    value.forEach((row: unknown, index: number) => {
-      if (!isRecord(row)) return;
-      for (const [key, inner] of Object.entries(row)) appendAnswer(fields, `${index + 1}. ${key}`, inner);
-    });
-    return;
-  }
-  fields.createEl('dt', { text: label });
-  fields.createEl('dd', { text: answerText(value) });
-}
-
-function answerText(value: unknown): string {
-  if (value === true) return '✓';
-  if (value === false) return '✗';
-  if (typeof value === 'string' || typeof value === 'number') return String(value);
-  return Array.isArray(value) ? value.map(answerText).join(', ') : '';
+  if (outcome?.status === 'submitted') root.createDiv({ cls: 'claudian-tool-empty', text: t('chat.form.submitted') });
+  if (outcome?.status === 'cancelled') root.createDiv({ cls: 'claudian-tool-empty', text: t('chat.form.cancelled') });
 }
