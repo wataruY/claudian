@@ -39,13 +39,61 @@ function write(props: AskFormProps, value: unknown): void {
   (props.setValue as ((next: unknown) => void) | undefined)?.(value);
 }
 
+/**
+ * What one part of the form owns: its binders, the fields that can block submit and its tag
+ * pickers. Each List row is a child scope, so removing a row drops its fields and binders with it.
+ */
+class FormScope {
+  fields: FormField[] = [];
+  pickers: TagPicker[] = [];
+  private bound: { binder: Binder; unsubscribe: () => void }[] = [];
+  private children: FormScope[] = [];
+
+  /** A scope that ends with this one. */
+  child(): FormScope {
+    const child = new FormScope();
+    this.children.push(child);
+    return child;
+  }
+
+  /** Ends a child scope and forgets it, for example when its row is removed. */
+  drop(child: FormScope): void {
+    child.dispose();
+    this.children = this.children.filter(candidate => candidate !== child);
+  }
+
+  /** Keeps a binder until this scope ends; `unsubscribe` ends its subscription first. */
+  adopt(binder: Binder, unsubscribe: () => void): void {
+    this.bound.push({ binder, unsubscribe });
+  }
+
+  /** The fields of this scope and of its live children. */
+  allFields(): FormField[] {
+    return [...this.fields, ...this.children.flatMap(child => child.allFields())];
+  }
+
+  allPickers(): TagPicker[] {
+    return [...this.pickers, ...this.children.flatMap(child => child.allPickers())];
+  }
+
+  dispose(): void {
+    for (const child of this.children) child.dispose();
+    this.children = [];
+    for (const { binder, unsubscribe } of this.bound) {
+      unsubscribe();
+      binder.dispose();
+    }
+    this.bound = [];
+    this.fields = [];
+    this.pickers = [];
+  }
+}
+
 /** Renders an A2UI form inline in the chat view; the surface owns the data and the checks, the session owns the surface. */
 export class InlineA2UIForm {
   private containerEl: HTMLElement | null;
   private rootEl: HTMLElement | null = null;
-  private fields: FormField[] = [];
-  private pickers: TagPicker[] = [];
-  private bound: { binder: Binder; unsubscribe: () => void }[] = [];
+  private readonly root = new FormScope();
   private readonly boundKeyDown: (event: KeyboardEvent) => void;
 
   constructor(
@@ -78,7 +126,7 @@ export class InlineA2UIForm {
     rootEl.createDiv({ cls: 'claudian-ask-inline-title', text: title });
     if (this.note) rootEl.createDiv({ cls: 'claudian-a2ui-form-note', text: this.note });
     const bodyEl = rootEl.createDiv({ cls: 'claudian-a2ui-form-body' });
-    this.#renderComponent(bodyEl, 'root', '/');
+    this.#renderComponent(this.root, bodyEl, 'root', '/');
 
     const actionsEl = rootEl.createDiv({ cls: 'claudian-a2ui-form-actions' });
     const cancelEl = actionsEl.createEl('button', { cls: 'claudian-a2ui-form-button', text: t('common.cancel'), attr: { type: 'button' } });
@@ -118,13 +166,7 @@ export class InlineA2UIForm {
     this.rootEl?.remove();
     this.rootEl = null;
     this.containerEl = null;
-    for (const { binder, unsubscribe } of this.bound) {
-      unsubscribe();
-      binder.dispose();
-    }
-    this.bound = [];
-    this.fields = [];
-    this.pickers = [];
+    this.root.dispose();
   }
 
   /**
@@ -138,7 +180,7 @@ export class InlineA2UIForm {
   }
 
   #escape(): void {
-    if (!this.pickers.some(picker => picker.closeList())) this.#cancel();
+    if (!this.root.allPickers().some(picker => picker.closeList())) this.#cancel();
   }
 
   #cancel(): void {
@@ -146,7 +188,7 @@ export class InlineA2UIForm {
   }
 
   #submit(): void {
-    const failing = this.fields.filter(field => field.binder.snapshot.isValid === false);
+    const failing = this.root.allFields().filter(field => field.binder.snapshot.isValid === false);
     for (const field of failing) {
       field.revealed = true;
       this.#showProblems(field, field.binder.snapshot);
@@ -169,22 +211,22 @@ export class InlineA2UIForm {
   }
 
   /** Runs `apply` now and whenever the component's resolved props change. */
-  #watch(binder: Binder, apply: (props: AskFormProps) => void): void {
+  #watch(scope: FormScope, binder: Binder, apply: (props: AskFormProps) => void): void {
     apply(binder.snapshot);
     const subscription = binder.subscribe(apply);
-    this.bound.push({ binder, unsubscribe: () => subscription.unsubscribe() });
+    scope.adopt(binder, () => subscription.unsubscribe());
   }
 
-  #watchField(binder: Binder, focusEl: HTMLElement, errorsEl: HTMLElement, apply: (props: AskFormProps) => void): void {
+  #watchField(scope: FormScope, binder: Binder, focusEl: HTMLElement, errorsEl: HTMLElement, apply: (props: AskFormProps) => void): void {
     const field: FormField = { binder, focusEl, errorsEl, revealed: false };
-    this.fields.push(field);
-    this.#watch(binder, (props) => {
+    scope.fields.push(field);
+    this.#watch(scope, binder, (props) => {
       apply(props);
       this.#showProblems(field, props);
     });
   }
 
-  #renderComponent(parentEl: HTMLElement, id: string, basePath: string): void {
+  #renderComponent(scope: FormScope, parentEl: HTMLElement, id: string, basePath: string): void {
     const type = this.surface.componentType(id);
     if (type === undefined) return;
     const binder = this.surface.bind(id, basePath);
@@ -195,37 +237,37 @@ export class InlineA2UIForm {
         const el = parentEl.createDiv({ cls: `claudian-a2ui-${type.toLowerCase()}` });
         if (typeof props.justify === 'string') el.dataset.justify = props.justify;
         if (typeof props.align === 'string') el.dataset.align = props.align;
-        this.#renderChildren(el, binder, props.children as readonly ChildRef[] | undefined, basePath);
+        this.#renderChildren(scope, el, binder, props.children as readonly ChildRef[] | undefined, basePath);
         return;
       }
       case 'Card': {
-        this.#renderChildren(parentEl.createDiv({ cls: 'claudian-a2ui-card' }), binder, [props.child as string], basePath);
+        this.#renderChildren(scope, parentEl.createDiv({ cls: 'claudian-a2ui-card' }), binder, [props.child as string], basePath);
         return;
       }
       case 'Explained': {
         const el = parentEl.createDiv({ cls: 'claudian-a2ui-explained' });
         const descriptionEl = el.createDiv({ cls: 'claudian-a2ui-explained-description' });
         let shown: string | undefined;
-        this.#watch(binder, (next) => {
+        this.#watch(scope, binder, (next) => {
           const markdown = asString(next.description);
           if (markdown === shown) return;
           shown = markdown;
           this.#renderMarkdown(descriptionEl, markdown);
         });
-        this.#renderComponent(el, props.child as string, basePath);
+        this.#renderComponent(scope, el, props.child as string, basePath);
         return;
       }
       case 'Divider':
         binder.dispose();
         parentEl.createEl('hr', { cls: `claudian-a2ui-divider is-${props.axis === 'vertical' ? 'vertical' : 'horizontal'}` });
         return;
-      case 'Text': return this.#renderText(parentEl, binder);
-      case 'TextField': return this.#renderTextField(parentEl, binder, id);
-      case 'CheckBox': return this.#renderCheckBox(parentEl, binder);
-      case 'ChoicePicker': return this.#renderChoicePicker(parentEl, binder, id);
-      case 'TagPicker': return this.#renderTagPicker(parentEl, binder, id);
-      case 'Slider': return this.#renderSlider(parentEl, binder, id);
-      case 'DateTimeInput': return this.#renderDateTime(parentEl, binder, id);
+      case 'Text': return this.#renderText(scope, parentEl, binder);
+      case 'TextField': return this.#renderTextField(scope, parentEl, binder, id);
+      case 'CheckBox': return this.#renderCheckBox(scope, parentEl, binder);
+      case 'ChoicePicker': return this.#renderChoicePicker(scope, parentEl, binder, id);
+      case 'TagPicker': return this.#renderTagPicker(scope, parentEl, binder, id);
+      case 'Slider': return this.#renderSlider(scope, parentEl, binder, id);
+      case 'DateTimeInput': return this.#renderDateTime(scope, parentEl, binder, id);
     }
   }
 
@@ -234,11 +276,11 @@ export class InlineA2UIForm {
     else el.setText(markdown);
   }
 
-  #renderChildren(el: HTMLElement, binder: Binder, children: readonly ChildRef[] | undefined, basePath: string): void {
+  #renderChildren(scope: FormScope, el: HTMLElement, binder: Binder, children: readonly ChildRef[] | undefined, basePath: string): void {
     binder.dispose();
     for (const child of children ?? []) {
-      if (typeof child === 'string') this.#renderComponent(el, child, basePath);
-      else this.#renderComponent(el, child.id, child.basePath);
+      if (typeof child === 'string') this.#renderComponent(scope, el, child, basePath);
+      else this.#renderComponent(scope, el, child.id, child.basePath);
     }
   }
 
@@ -262,14 +304,14 @@ export class InlineA2UIForm {
     return parentEl.createDiv({ cls: 'claudian-a2ui-error', attr: { id: `${id}-error`, role: 'alert' } });
   }
 
-  #renderText(parentEl: HTMLElement, binder: Binder): void {
+  #renderText(scope: FormScope, parentEl: HTMLElement, binder: Binder): void {
     const variant = typeof binder.snapshot.variant === 'string' ? binder.snapshot.variant : 'body';
     const tag = /^h[1-5]$/.test(variant) ? variant as 'h1' : 'div';
     const el = parentEl.createEl(tag, { cls: `claudian-a2ui-text is-${variant}` });
-    this.#watch(binder, props => el.setText(asString(props.text)));
+    this.#watch(scope, binder, props => el.setText(asString(props.text)));
   }
 
-  #renderTextField(parentEl: HTMLElement, binder: Binder, componentId: string): void {
+  #renderTextField(scope: FormScope, parentEl: HTMLElement, binder: Binder, componentId: string): void {
     const { fieldEl, id, labelEl } = this.#fieldEl(parentEl);
     const { variant } = binder.snapshot;
     const common = { id, 'aria-describedby': `${id}-error` };
@@ -281,27 +323,27 @@ export class InlineA2UIForm {
       inputEl = fieldEl.createEl('input', { cls: 'claudian-a2ui-input', attr: { ...common, type } });
     }
     inputEl.addEventListener('input', () => write(binder.snapshot, inputEl.value));
-    this.#watchField(binder, inputEl, this.#errorsEl(fieldEl, id), (props) => {
+    this.#watchField(scope, binder, inputEl, this.#errorsEl(fieldEl, id), (props) => {
       this.#setLabel(labelEl, inputEl, props.label, componentId);
       const value = asString(props.value);
       if (inputEl.value !== value) inputEl.value = value;
     });
   }
 
-  #renderCheckBox(parentEl: HTMLElement, binder: Binder): void {
+  #renderCheckBox(scope: FormScope, parentEl: HTMLElement, binder: Binder): void {
     const id = `claudian-a2ui-${fieldSequence++}`;
     const fieldEl = parentEl.createDiv({ cls: 'claudian-a2ui-field' });
     const labelEl = fieldEl.createEl('label', { cls: 'claudian-a2ui-check' });
     const inputEl = labelEl.createEl('input', { attr: { type: 'checkbox', 'aria-describedby': `${id}-error` } });
     const textEl = labelEl.createSpan();
     inputEl.addEventListener('change', () => write(binder.snapshot, inputEl.checked));
-    this.#watchField(binder, inputEl, this.#errorsEl(fieldEl, id), (props) => {
+    this.#watchField(scope, binder, inputEl, this.#errorsEl(fieldEl, id), (props) => {
       textEl.setText(asString(props.label));
       inputEl.checked = props.value === true;
     });
   }
 
-  #renderChoicePicker(parentEl: HTMLElement, binder: Binder, componentId: string): void {
+  #renderChoicePicker(scope: FormScope, parentEl: HTMLElement, binder: Binder, componentId: string): void {
     const { variant, displayStyle } = binder.snapshot;
     const options = (binder.snapshot.options as readonly { label: unknown; value: string; description?: unknown }[] | undefined) ?? [];
     const multiple = variant === 'multipleSelection';
@@ -346,7 +388,7 @@ export class InlineA2UIForm {
       }
     }
 
-    this.#watchField(binder, controls[0]?.el ?? fieldsetEl, this.#errorsEl(fieldsetEl, id), (props) => {
+    this.#watchField(scope, binder, controls[0]?.el ?? fieldsetEl, this.#errorsEl(fieldsetEl, id), (props) => {
       this.#setLabel(legendEl, fieldsetEl, props.label, componentId);
       const selected = new Set(asStrings(props.value));
       for (const { value, el, cardEl } of controls) {
@@ -357,7 +399,7 @@ export class InlineA2UIForm {
     });
   }
 
-  #renderTagPicker(parentEl: HTMLElement, binder: Binder, componentId: string): void {
+  #renderTagPicker(scope: FormScope, parentEl: HTMLElement, binder: Binder, componentId: string): void {
     const { fieldEl, id, labelEl } = this.#fieldEl(parentEl);
     const { suggestions, allowNew, max } = binder.snapshot;
     const picker = new TagPicker(fieldEl, {
@@ -368,15 +410,15 @@ export class InlineA2UIForm {
       max: typeof max === 'number' ? max : undefined,
       onChange: tags => write(binder.snapshot, tags),
     });
-    this.pickers.push(picker);
+    scope.pickers.push(picker);
     picker.inputEl.setAttribute('aria-describedby', `${id}-error`);
-    this.#watchField(binder, picker.inputEl, this.#errorsEl(fieldEl, id), (props) => {
+    this.#watchField(scope, binder, picker.inputEl, this.#errorsEl(fieldEl, id), (props) => {
       this.#setLabel(labelEl, picker.inputEl, props.label, componentId);
       picker.setValue(asStrings(props.value));
     });
   }
 
-  #renderSlider(parentEl: HTMLElement, binder: Binder, componentId: string): void {
+  #renderSlider(scope: FormScope, parentEl: HTMLElement, binder: Binder, componentId: string): void {
     const { fieldEl, id, labelEl } = this.#fieldEl(parentEl);
     const { min, max } = binder.snapshot;
     const rowEl = fieldEl.createDiv({ cls: 'claudian-a2ui-slider' });
@@ -389,20 +431,20 @@ export class InlineA2UIForm {
     });
     const outputEl = rowEl.createEl('output', { cls: 'claudian-a2ui-slider-value', attr: { for: id } });
     inputEl.addEventListener('input', () => write(binder.snapshot, Number(inputEl.value)));
-    this.#watchField(binder, inputEl, this.#errorsEl(fieldEl, id), (props) => {
+    this.#watchField(scope, binder, inputEl, this.#errorsEl(fieldEl, id), (props) => {
       this.#setLabel(labelEl, inputEl, props.label, componentId);
       inputEl.value = typeof props.value === 'number' ? String(props.value) : inputEl.min;
       outputEl.setText(inputEl.value);
     });
   }
 
-  #renderDateTime(parentEl: HTMLElement, binder: Binder, componentId: string): void {
+  #renderDateTime(scope: FormScope, parentEl: HTMLElement, binder: Binder, componentId: string): void {
     const { fieldEl, id, labelEl } = this.#fieldEl(parentEl);
     const { enableDate, enableTime } = binder.snapshot;
     const type = enableDate && enableTime ? 'datetime-local' : enableTime ? 'time' : 'date';
     const inputEl = fieldEl.createEl('input', { cls: 'claudian-a2ui-input', attr: { id, type, 'aria-describedby': `${id}-error` } });
     inputEl.addEventListener('input', () => write(binder.snapshot, inputEl.value));
-    this.#watchField(binder, inputEl, this.#errorsEl(fieldEl, id), (props) => {
+    this.#watchField(scope, binder, inputEl, this.#errorsEl(fieldEl, id), (props) => {
       this.#setLabel(labelEl, inputEl, props.label, componentId);
       const value = asString(props.value);
       if (inputEl.value !== value) inputEl.value = value;
