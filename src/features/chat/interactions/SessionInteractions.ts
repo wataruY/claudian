@@ -642,17 +642,19 @@ export class SessionInteractions {
   /**
    * Sends a message for the sending phase a form just entered. Only a send that is still the form's
    * phase moves it on: a send that lands moves it out of requesting or delivering, and one that fails
-   * returns it to the phase it started from.
+   * returns it to the phase it started from. A question that lands clears the ask box only in the
+   * presentation that sent it, and only while the box still holds that question.
    */
   #send(id: string, entry: FormPrompt, message: LateFormMessage): void {
     const { life } = entry;
     if (life.phase !== 'requesting' && life.phase !== 'delivering') return;
+    const inline = entry.inline;
     const current = () => this.pending.get(id) === entry && entry.life === life;
     life.late.send(message).then(
       () => {
         if (!current()) return;
         this.#transition(id, entry, 'delivered');
-        if (message.kind === 'request') entry.inline?.clearRequest();
+        if (message.kind === 'request' && inline && entry.inline === inline) inline.clearRequest(message.request);
       },
       (error: unknown) => {
         if (current()) this.#transition(id, entry, 'deliveryFailed');
@@ -672,7 +674,7 @@ export class SessionInteractions {
       // A form whose session already ended returns cancelled, not a request it could never be continued from.
       if (entry.life.late?.lifetime.aborted) return void this.#transition(id, entry, 'lifetimeEnd');
       const outcome: SessionToolAskFormResult = { status: 'request', formId: id, request, values: entry.surface.values() };
-      if (this.#transition(id, entry, 'ask', { outcome }) === 'awaiting') entry.inline?.clearRequest();
+      if (this.#transition(id, entry, 'ask', { outcome }) === 'awaiting') entry.inline?.clearRequest(request);
       return;
     }
     if (this.#transition(id, entry, 'ask') === 'requesting') {

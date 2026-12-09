@@ -211,9 +211,10 @@ export class InlineA2UIForm {
     this.#syncAskButton();
   }
 
-  /** Empties the ask box once its question went out. */
-  clearRequest(): void {
-    if (this.askInputEl) this.askInputEl.value = '';
+  /** Empties the ask box once the question it holds went out; a draft typed meanwhile is not that question, so it stays. */
+  clearRequest(request: string): void {
+    if (this.askInputEl?.value.trim() !== request) return;
+    this.askInputEl.value = '';
     this.#syncAskButton();
   }
 
