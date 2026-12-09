@@ -259,7 +259,7 @@ export class SessionInteractions {
     return new Promise(resolve => {
       const entry: FormPrompt = {
         kind: 'form', since: Date.now(), form: structuredClone(form), surface: surface.form, reply: undefined, inline: null,
-        // A placeholder until #attach gives the call its life; the entry is registered only after that.
+        // A placeholder until #attach, which runs right after #register, gives the call its life.
         life: { phase: 'attached', late, resolve, release: () => undefined },
       };
       this.#register(interactionId, entry);
