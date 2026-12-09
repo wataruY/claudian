@@ -266,6 +266,18 @@
         "use": "使う",
         "badge": "提案"
       },
+      "notes": {
+        "input": "ノートまたはリンクを追加",
+        "suggestions": "提案",
+        "recommended": "おすすめ",
+        "remove": "{note} を外す",
+        "max": "最大 {max} 件までです。",
+        "invalid": "保管庫内のパスではありません。records/note.md のように保管庫内のパスを指定してください。",
+        "notInVault": "保管庫にあるノートだけ追加できます。",
+        "urlNotAllowed": "ここではリンクを追加できません。",
+        "addUrl": "リンクを追加: {url}",
+        "missing": "保管庫にありません"
+      },
       "list": {
         "add": "行を追加",
         "remove": "{row} 行目を削除"

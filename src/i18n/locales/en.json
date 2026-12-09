@@ -266,6 +266,18 @@
         "use": "Use",
         "badge": "Suggested"
       },
+      "notes": {
+        "input": "Add a note or link",
+        "suggestions": "Suggested",
+        "recommended": "recommended",
+        "remove": "Remove {note}",
+        "max": "At most {max} entries.",
+        "invalid": "Not a vault path: use a path inside the vault, such as records/note.md.",
+        "notInVault": "Only notes in the vault can be added.",
+        "urlNotAllowed": "Links cannot be added here.",
+        "addUrl": "Add link {url}",
+        "missing": "Not in the vault"
+      },
       "list": {
         "add": "Add row",
         "remove": "Remove row {row}"

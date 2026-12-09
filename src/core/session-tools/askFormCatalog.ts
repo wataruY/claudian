@@ -50,28 +50,34 @@ const ExplainedApi: ComponentApi = {
 export const SUGGESTIONS_MAX = 5;
 
 // ChoicePicker already is "a labelled list of string values bound to a string array", so TagPicker
-// keeps its label, checks and value and replaces the fixed options with open-ended tags. The
-// primitives come from the same schemas, which keeps this file free of a direct zod dependency.
+// and NotePicker keep its label, checks and value and replace the fixed options with open-ended
+// entries. The primitives come from the same schemas, which keeps this file free of a direct zod
+// dependency.
 const choiceShape = ChoicePickerApi.schema.shape;
 const optionShape = choiceShape.options.element.shape;
 const flag = choiceShape.filterable.unwrap().removeDefault();
+
+/** Suggested entries with the reason for each, shared by the completion pickers. */
+function pickerSuggestions(max: number, listed: string, why: string) {
+  return choiceShape.options.element
+    .omit({ label: true })
+    .extend({
+      description: optionShape.value.describe(why).optional(),
+      recommended: flag.optional(),
+    })
+    .strict()
+    .array()
+    .max(max)
+    .describe(listed)
+    .optional();
+}
 
 const TagPickerApi: ComponentApi = {
   name: 'TagPicker',
   schema: ChoicePickerApi.schema
     .omit({ options: true, variant: true, displayStyle: true, filterable: true })
     .extend({
-      suggestions: choiceShape.options.element
-        .omit({ label: true })
-        .extend({
-          description: optionShape.value.describe('Why you recommend this tag, plain text.').optional(),
-          recommended: flag.optional(),
-        })
-        .strict()
-        .array()
-        .max(SUGGESTIONS_MAX)
-        .describe('Tags you suggest, each with the reason; shown beside the field.')
-        .optional(),
+      suggestions: pickerSuggestions(SUGGESTIONS_MAX, 'Tags you suggest, each with the reason; shown beside the field.', 'Why you recommend this tag, plain text.'),
       allowNew: flag.describe('Whether the user may enter tags the vault does not have; default true.').optional(),
       max: SliderApi.schema.shape.max.int().positive().describe('The most tags that may be chosen.').optional(),
     }).strict(),
@@ -115,6 +121,20 @@ const ChoicePickerWithSuggestionsApi: ComponentApi = {
     }).strict(),
 } as ComponentApi;
 
+// A vault file path or, with allowUrls, an http(s) link. The decoder checks the paths against the
+// folder and the links against allowUrls; the renderer checks that a suggested path exists.
+const NotePickerApi: ComponentApi = {
+  name: 'NotePicker',
+  schema: ChoicePickerApi.schema
+    .omit({ options: true, variant: true, displayStyle: true, filterable: true })
+    .extend({
+      suggestions: pickerSuggestions(SUGGESTIONS_MAX, 'Notes you suggest as vault paths, each with the reason; shown beside the field.', 'Why you recommend this note or link, plain text.'),
+      folder: optionShape.value.describe('Only files under this vault folder are offered, e.g. "records/".').optional(),
+      allowUrls: flag.describe('Whether the user may enter an http(s) link; default false.').optional(),
+      max: SliderApi.schema.shape.max.int().positive().describe('The most entries that may be chosen.').optional(),
+    }).strict(),
+} as ComponentApi;
+
 export const LIST_MAX_ROWS = 50;
 
 // A List repeats its template once per item of the array at `path`. `children` keeps the basic
@@ -145,7 +165,7 @@ export function getAskFormCatalog(): Catalog<ComponentApi> {
     '0.9',
     [
       TextApi, ColumnApi, RowApi, CardApi, ExplainedApi, DividerApi, ListComponentApi,
-      TextFieldWithSuggestionsApi, CheckBoxApi, ChoicePickerWithSuggestionsApi, TagPickerApi, SliderApi, DateTimeInputApi,
+      TextFieldWithSuggestionsApi, CheckBoxApi, ChoicePickerWithSuggestionsApi, TagPickerApi, NotePickerApi, SliderApi, DateTimeInputApi,
     ],
     [
       RequiredImplementation, RegexImplementation, LengthImplementation, NumericImplementation,

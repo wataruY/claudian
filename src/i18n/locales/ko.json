@@ -266,6 +266,18 @@
         "use": "사용",
         "badge": "제안"
       },
+      "notes": {
+        "input": "노트 또는 링크 추가",
+        "suggestions": "제안",
+        "recommended": "추천",
+        "remove": "{note} 제거",
+        "max": "최대 {max}개입니다.",
+        "invalid": "볼트 안의 경로가 아닙니다. records/note.md처럼 볼트 안의 경로를 쓰세요.",
+        "notInVault": "볼트에 있는 노트만 추가할 수 있습니다.",
+        "urlNotAllowed": "여기에는 링크를 추가할 수 없습니다.",
+        "addUrl": "링크 추가: {url}",
+        "missing": "볼트에 없음"
+      },
       "list": {
         "add": "행 추가",
         "remove": "{row}번 행 삭제"

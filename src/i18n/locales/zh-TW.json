@@ -266,6 +266,18 @@
         "use": "使用",
         "badge": "建議"
       },
+      "notes": {
+        "input": "新增筆記或連結",
+        "suggestions": "建議",
+        "recommended": "推薦",
+        "remove": "移除 {note}",
+        "max": "最多 {max} 項。",
+        "invalid": "不是庫內路徑：請使用庫內路徑，例如 records/note.md。",
+        "notInVault": "只能新增庫中的筆記。",
+        "urlNotAllowed": "此處不能新增連結。",
+        "addUrl": "新增連結：{url}",
+        "missing": "庫中不存在"
+      },
       "list": {
         "add": "新增一行",
         "remove": "刪除第 {row} 行"

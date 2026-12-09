@@ -429,6 +429,23 @@ button.claudian-a2ui-tag-remove:hover {
   grid-column: 2 / -1;
 }
 
+/* NotePicker: a note's folder reads after its name; a suggested path the vault lacks cannot be picked. */
+.claudian-a2ui-note-folder {
+  margin-inline-start: 6px;
+  color: var(--text-muted);
+  font-size: calc(12 * var(--claudian-font-px));
+  overflow-wrap: anywhere;
+}
+
+.claudian-a2ui-note-missing {
+  color: var(--text-error);
+  font-size: calc(11 * var(--claudian-font-px));
+}
+
+.claudian-a2ui-tag-suggestion[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
 .claudian-a2ui-tags-note {
   color: var(--text-muted);
   font-size: calc(12 * var(--claudian-font-px));

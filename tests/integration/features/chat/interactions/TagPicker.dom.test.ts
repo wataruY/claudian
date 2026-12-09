@@ -26,7 +26,7 @@ const form = (extra: Record<string, unknown> = {}, data: Record<string, unknown>
 });
 
 function host(tags: Record<string, number> = VAULT): AskFormHost {
-  return { render: (el, markdown) => el.setText(markdown), release: () => undefined, vaultTags: () => new Map(Object.entries(tags)) };
+  return { render: (el, markdown) => el.setText(markdown), release: () => undefined, vaultTags: () => new Map(Object.entries(tags)), vaultFiles: () => [] };
 }
 
 function open(args: SessionToolAskFormArgs, formHost: AskFormHost | null = host()) {

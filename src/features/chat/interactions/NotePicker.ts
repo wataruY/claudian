@@ -1,0 +1,75 @@
+import { isVaultPath, isWebUrl, vaultFolderPrefix } from '@/core/session-tools/obsidianNote';
+import { type CandidateKind, CandidatePicker, type CandidateSuggestion, writeHighlighted } from '@/features/chat/interactions/CandidatePicker';
+import { t } from '@/i18n/i18n';
+
+export type NoteSuggestion = CandidateSuggestion;
+
+export interface NotePickerConfig {
+  /** The input's id, so the field's label can point at it. */
+  readonly id: string;
+  readonly suggestions: readonly NoteSuggestion[];
+  /** Vault file paths from the host; the folder limit is applied here. */
+  readonly vaultFiles: readonly string[];
+  readonly folder?: string;
+  readonly allowUrls: boolean;
+  readonly max?: number;
+  onChange(values: string[]): void;
+}
+
+/** A note's name for a badge or a row: its basename without ".md"; a link stays whole. */
+function noteName(value: string): string {
+  return isWebUrl(value) ? value : value.slice(value.lastIndexOf('/') + 1).replace(/\.md$/i, '');
+}
+
+/**
+ * Vault paths, plus http(s) links when `allowUrls`. A path must be one the vault holds, so a suggested
+ * path that is missing cannot be added; a link is any URL the user types.
+ */
+function noteKind(allowUrls: boolean): CandidateKind {
+  return {
+    messages: {
+      placeholder: t('chat.form.notes.input'),
+      suggestions: t('chat.form.notes.suggestions'),
+      recommended: t('chat.form.notes.recommended'),
+      removeLabel: value => t('chat.form.notes.remove', { note: noteName(value) }),
+      max: max => t('chat.form.notes.max', { max }),
+    },
+    normalize: raw => raw.trim(),
+    key: value => value,
+    refusal(value, item) {
+      if (isWebUrl(value)) return allowUrls ? undefined : t('chat.form.notes.urlNotAllowed');
+      if (!isVaultPath(value)) return t('chat.form.notes.invalid');
+      return item?.inVault ? undefined : t('chat.form.notes.notInVault');
+    },
+    createLabel: value => (allowUrls && isWebUrl(value) ? `+ ${t('chat.form.notes.addUrl', { url: value })}` : undefined),
+    renderName(el, value, positions) {
+      if (isWebUrl(value)) {
+        writeHighlighted(el, value, positions, 0);
+        return;
+      }
+      const cut = value.lastIndexOf('/') + 1;
+      writeHighlighted(el, noteName(value), positions, cut);
+      if (cut > 0) el.createSpan({ cls: 'claudian-a2ui-note-folder', text: value.slice(0, cut) });
+    },
+    renderMeta(el, item) {
+      if (!item.inVault && !isWebUrl(item.value)) el.createSpan({ cls: 'claudian-a2ui-note-missing', text: t('chat.form.notes.missing') });
+    },
+    renderBadgeMark: () => undefined,
+  };
+}
+
+/** The note field: vault files as completion, optionally limited to one folder, with the agent's suggestions beside it. */
+export class NotePicker extends CandidatePicker {
+  constructor(parentEl: HTMLElement, config: NotePickerConfig) {
+    const prefix = config.folder === undefined ? '' : vaultFolderPrefix(config.folder);
+    const files = config.vaultFiles.filter(path => path.startsWith(prefix));
+    super(parentEl, {
+      id: config.id,
+      kind: noteKind(config.allowUrls),
+      suggestions: config.suggestions,
+      vault: new Map(files.map((path): [string, number] => [path, 0])),
+      max: config.max,
+      onChange: values => config.onChange(values),
+    });
+  }
+}

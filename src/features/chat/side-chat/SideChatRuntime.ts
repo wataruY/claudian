@@ -127,6 +127,7 @@ export class SideChatRuntime {
         render: (el, markdown) => { void this.renderer?.renderContent(el, markdown); },
         release: container => this.renderer?.releaseContent(container),
         vaultTags: () => vaultTagCounts(deps.plugin.app),
+        vaultFiles: () => deps.plugin.app.vault.getFiles().map(file => file.path),
       },
     });
     this.#prompts.subscribe(() => this.state.setActionRequired(this.#prompts.pendingCount > 0, this.#prompts.pendingCount));

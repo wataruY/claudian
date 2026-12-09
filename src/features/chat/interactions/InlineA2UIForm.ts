@@ -2,6 +2,8 @@ import type { GenericBinder } from '@a2ui/web_core/resolution';
 
 import type { SessionToolAskFormArgs, SessionToolAskFormResult } from '@/core/session-tools/askFormSpec';
 import type { AskFormProps, AskFormSurface } from '@/core/session-tools/AskFormSurface';
+import { type CandidatePicker } from '@/features/chat/interactions/CandidatePicker';
+import { NotePicker, type NoteSuggestion } from '@/features/chat/interactions/NotePicker';
 import { TagPicker, type TagSuggestion } from '@/features/chat/interactions/TagPicker';
 import { t } from '@/i18n/i18n';
 
@@ -43,6 +45,8 @@ export interface AskFormHost {
   release(container: HTMLElement): void;
   /** The vault's tags (without '#') with the number of notes using each. */
   vaultTags(): ReadonlyMap<string, number>;
+  /** Every file in the vault, by its vault-relative path. */
+  vaultFiles(): readonly string[];
 }
 
 const asString = (value: unknown): string => (typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : '');
@@ -65,7 +69,7 @@ function appendSuggestedBadge(parentEl: HTMLElement, option: { suggested?: unkno
  */
 class FormScope {
   fields: FormField[] = [];
-  pickers: TagPicker[] = [];
+  pickers: CandidatePicker[] = [];
   private bound: { binder: Binder; unsubscribe: () => void }[] = [];
   private children: FormScope[] = [];
 
@@ -92,7 +96,7 @@ class FormScope {
     return [...this.fields, ...this.children.flatMap(child => child.allFields())];
   }
 
-  allPickers(): TagPicker[] {
+  allPickers(): CandidatePicker[] {
     return [...this.pickers, ...this.children.flatMap(child => child.allPickers())];
   }
 
@@ -289,6 +293,7 @@ export class InlineA2UIForm {
       case 'CheckBox': return this.#renderCheckBox(scope, parentEl, binder);
       case 'ChoicePicker': return this.#renderChoicePicker(scope, parentEl, binder, id);
       case 'TagPicker': return this.#renderTagPicker(scope, parentEl, binder, id);
+      case 'NotePicker': return this.#renderNotePicker(scope, parentEl, binder, id);
       case 'Slider': return this.#renderSlider(scope, parentEl, binder, id);
       case 'DateTimeInput': return this.#renderDateTime(scope, parentEl, binder, id);
       case 'List': return this.#renderList(scope, parentEl, binder, id);
@@ -449,22 +454,44 @@ export class InlineA2UIForm {
     });
   }
 
-  #renderTagPicker(scope: FormScope, parentEl: HTMLElement, binder: Binder, componentId: string): void {
+  /** A completion field: `build` makes its picker inside the field; the form shows the picker's problems and keeps its value. */
+  #renderPicker(scope: FormScope, parentEl: HTMLElement, binder: Binder, componentId: string, build: (fieldEl: HTMLElement, id: string, onChange: (values: string[]) => void) => CandidatePicker): void {
     const { fieldEl, id, labelEl } = this.#fieldEl(parentEl);
-    const { suggestions, allowNew, max } = binder.snapshot;
-    const picker = new TagPicker(fieldEl, {
-      id,
-      suggestions: Array.isArray(suggestions) ? suggestions as TagSuggestion[] : [],
-      vaultTags: this.host?.vaultTags() ?? new Map(),
-      allowNew: allowNew !== false,
-      max: typeof max === 'number' ? max : undefined,
-      onChange: tags => write(binder.snapshot, tags),
-    });
+    const picker = build(fieldEl, id, values => write(binder.snapshot, values));
     scope.pickers.push(picker);
     picker.inputEl.setAttribute('aria-describedby', `${id}-error`);
     this.#watchField(scope, binder, picker.inputEl, this.#errorsEl(fieldEl, id), (props) => {
       this.#setLabel(labelEl, picker.inputEl, props.label, componentId);
       picker.setValue(asStrings(props.value));
+    });
+  }
+
+  #renderTagPicker(scope: FormScope, parentEl: HTMLElement, binder: Binder, componentId: string): void {
+    this.#renderPicker(scope, parentEl, binder, componentId, (fieldEl, id, onChange) => {
+      const { suggestions, allowNew, max } = binder.snapshot;
+      return new TagPicker(fieldEl, {
+        id,
+        suggestions: Array.isArray(suggestions) ? suggestions as TagSuggestion[] : [],
+        vaultTags: this.host?.vaultTags() ?? new Map(),
+        allowNew: allowNew !== false,
+        max: typeof max === 'number' ? max : undefined,
+        onChange,
+      });
+    });
+  }
+
+  #renderNotePicker(scope: FormScope, parentEl: HTMLElement, binder: Binder, componentId: string): void {
+    this.#renderPicker(scope, parentEl, binder, componentId, (fieldEl, id, onChange) => {
+      const { suggestions, folder, allowUrls, max } = binder.snapshot;
+      return new NotePicker(fieldEl, {
+        id,
+        suggestions: Array.isArray(suggestions) ? suggestions as NoteSuggestion[] : [],
+        vaultFiles: this.host?.vaultFiles() ?? [],
+        folder: typeof folder === 'string' ? folder : undefined,
+        allowUrls: allowUrls === true,
+        max: typeof max === 'number' ? max : undefined,
+        onChange,
+      });
     });
   }
 

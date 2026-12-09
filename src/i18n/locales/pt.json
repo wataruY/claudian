@@ -266,6 +266,18 @@
         "use": "Usar",
         "badge": "Sugerido"
       },
+      "notes": {
+        "input": "Adicionar nota ou link",
+        "suggestions": "Sugestões",
+        "recommended": "recomendada",
+        "remove": "Remover {note}",
+        "max": "No máximo {max} itens.",
+        "invalid": "Não é um caminho do cofre: use um caminho dentro do cofre, como records/nota.md.",
+        "notInVault": "Só é possível adicionar notas do cofre.",
+        "urlNotAllowed": "Links não podem ser adicionados aqui.",
+        "addUrl": "Adicionar link {url}",
+        "missing": "Não está no cofre"
+      },
       "list": {
         "add": "Adicionar linha",
         "remove": "Remover a linha {row}"

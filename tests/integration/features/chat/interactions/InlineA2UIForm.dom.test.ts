@@ -45,6 +45,7 @@ function fakeHost(tags: Record<string, number> = {}) {
     released,
     host: {
       vaultTags: () => new Map(Object.entries(tags)),
+      vaultFiles: () => [],
       render: (el: HTMLElement, markdown: string) => { rendered.push({ el, markdown }); el.setText(`[md] ${markdown}`); },
       release: (container: HTMLElement) => { released.push(container); },
     },

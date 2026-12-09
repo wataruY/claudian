@@ -266,6 +266,18 @@
         "use": "使用",
         "badge": "建议"
       },
+      "notes": {
+        "input": "添加笔记或链接",
+        "suggestions": "建议",
+        "recommended": "推荐",
+        "remove": "移除 {note}",
+        "max": "最多 {max} 项。",
+        "invalid": "不是库内路径：请使用库内路径，例如 records/note.md。",
+        "notInVault": "只能添加库中的笔记。",
+        "urlNotAllowed": "此处不能添加链接。",
+        "addUrl": "添加链接：{url}",
+        "missing": "库中不存在"
+      },
       "list": {
         "add": "添加一行",
         "remove": "删除第 {row} 行"

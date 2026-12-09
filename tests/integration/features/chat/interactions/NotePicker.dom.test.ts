@@ -1,0 +1,155 @@
+/** @vitest-environment jsdom */
+
+import { axe } from '@test/helpers/accessibility';
+import { fireEvent, within } from '@testing-library/dom';
+
+import type { SessionToolAskFormArgs } from '@/core/session-tools/askFormSpec';
+import { type AskFormHost } from '@/features/chat/interactions/InlineA2UIForm';
+import { SessionInteractions } from '@/features/chat/interactions/SessionInteractions';
+import { t } from '@/i18n/i18n';
+
+afterEach(() => { document.body.replaceChildren(); });
+
+const FILES = [
+  'records/rec-agent-view.md',
+  'records/rec-memo-base.md',
+  'records/sub/rec-deep.md',
+  'daily/2026-12-09.md',
+];
+
+const SUGGESTIONS = [
+  { value: 'records/rec-memo-base.md', description: 'The earlier record of the same decision', recommended: true },
+];
+
+const form = (extra: Record<string, unknown> = {}, data: Record<string, unknown> = {}): SessionToolAskFormArgs => ({
+  title: 'Sources',
+  components: [{ id: 'root', component: 'NotePicker', label: 'Sources', value: { path: '/sources' }, suggestions: SUGGESTIONS, ...extra }],
+  data,
+});
+
+function host(files: readonly string[] = FILES): AskFormHost {
+  return { render: (el, markdown) => el.setText(markdown), release: () => undefined, vaultTags: () => new Map(), vaultFiles: () => files };
+}
+
+function open(args: SessionToolAskFormArgs, formHost: AskFormHost | null = host()) {
+  const parent = document.body.createDiv();
+  const prompts = new SessionInteractions({ getPromptParentEl: () => parent, formHost: formHost ?? undefined });
+  const result = prompts.askForm('form-1', args);
+  const region = within(parent).getByRole('region', { name: 'Sources' });
+  const input = within(region).getByRole('combobox', { name: 'Sources' }) as HTMLInputElement;
+  return { parent, prompts, result, region, input };
+}
+
+const type = (input: HTMLInputElement, text: string) => fireEvent.input(input, { target: { value: text } });
+const press = (input: HTMLElement, key: string) => fireEvent.keyDown(input, { key });
+const submit = (region: HTMLElement) => fireEvent.click(within(region).getByRole('button', { name: t('chat.form.submit') }));
+/** The text a name shows: its matched characters, without the folder dimmed after a note's name or the recommended marker. */
+const shownName = (nameEl: Element) => [...nameEl.childNodes]
+  .filter(node => !(node instanceof HTMLElement && node.matches('.claudian-a2ui-note-folder, .claudian-a2ui-tag-recommended')))
+  .map(node => node.textContent)
+  .join('');
+const badges = (region: HTMLElement) => [...region.querySelectorAll('.claudian-a2ui-tag')].map(el => shownName(el.firstElementChild!));
+const listed = (region: HTMLElement) => within(region).queryAllByRole('option');
+/** The basename a row shows (matched characters included), and the folder it is dimmed with. */
+const rowName = (row: HTMLElement) => {
+  const nameEl = row.querySelector('.claudian-a2ui-tag-name')!;
+  return { name: shownName(nameEl), folder: nameEl.querySelector('.claudian-a2ui-note-folder')?.textContent ?? '' };
+};
+
+describe('NotePicker', () => {
+  it('picks a note by typing and completion, and one suggestion, and submit returns both paths in pick order', async () => {
+    const { region, input, result } = open(form());
+
+    type(input, 'agent');
+    const [match] = listed(region);
+    expect(rowName(match)).toEqual({ name: 'rec-agent-view', folder: 'records/' });
+    press(input, 'Enter');
+    expect(badges(region)).toEqual(['rec-agent-view']);
+    expect(region.querySelector('.claudian-a2ui-tag')!.getAttribute('title')).toBeNull();
+
+    fireEvent.click(within(region).getByRole('checkbox', { name: /rec-memo-base/ }));
+    expect(badges(region)).toEqual(['rec-agent-view', 'rec-memo-base']);
+
+    submit(region);
+    await expect(result).resolves.toEqual({
+      status: 'submitted',
+      values: { sources: ['records/rec-agent-view.md', 'records/rec-memo-base.md'] },
+    });
+  });
+
+  it('matches the full path, so a folder name narrows the completion', () => {
+    const { region, input } = open(form({ suggestions: [] }));
+    type(input, 'records/rec-memo');
+    expect(listed(region).map(row => rowName(row).name)).toEqual(['rec-memo-base']);
+  });
+
+  it('offers only files under the folder when one is set', () => {
+    const { region, input } = open(form({ folder: 'records/', suggestions: [] }));
+    type(input, '2026');
+    expect(listed(region)).toHaveLength(0);
+    type(input, 'rec');
+    // Ranked by fit, so compare the folders as a set: the file under daily/ is never offered.
+    expect(listed(region).map(row => rowName(row).folder).sort()).toEqual(['records/', 'records/', 'records/sub/']);
+  });
+
+  it('refuses a vault path that is not a note in the vault, and a link without allowUrls', () => {
+    const { region, input } = open(form({ suggestions: [] }));
+    type(input, 'https://example.com/session/1');
+    expect(listed(region).some(row => row.classList.contains('is-create'))).toBe(false);
+    press(input, 'Enter');
+    expect(badges(region)).toEqual([]);
+    expect(within(region).getByRole('status').textContent).toBe(t('chat.form.notes.urlNotAllowed'));
+
+    type(input, 'nope');
+    press(input, 'Enter');
+    expect(within(region).getByRole('status').textContent).toBe(t('chat.form.notes.notInVault'));
+  });
+
+  it('accepts a link typed with allowUrls and submits it with the notes', async () => {
+    const { region, input, result } = open(form({ allowUrls: true, suggestions: [] }));
+    type(input, 'https://example.com/session/1');
+    const create = listed(region).at(-1)!;
+    expect(create.classList.contains('is-create')).toBe(true);
+    expect(create.textContent).toContain(t('chat.form.notes.addUrl', { url: 'https://example.com/session/1' }));
+    fireEvent.click(create);
+    expect(badges(region)).toEqual(['https://example.com/session/1']);
+
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['https://example.com/session/1'] } });
+  });
+
+  it('marks a suggestion the vault lacks as missing, and does not add it', () => {
+    const { region, input } = open(form({ suggestions: [{ value: 'records/gone.md', description: 'Deleted since' }] }));
+    const row = within(region).getByRole('checkbox', { name: /gone/ });
+    expect(row.getAttribute('aria-disabled')).toBe('true');
+    expect(row.textContent).toContain(t('chat.form.notes.missing'));
+    fireEvent.click(row);
+    expect(badges(region)).toEqual([]);
+    expect(within(region).getByRole('status').textContent).toBe(t('chat.form.notes.notInVault'));
+    expect(input.value).toBe('');
+  });
+
+  it('completes from the suggestions alone when there is no host', () => {
+    const { region, input } = open(form(), null);
+    type(input, 'rec');
+    expect(listed(region).map(row => rowName(row).name)).toEqual(['rec-memo-base']);
+  });
+
+  it('closes the listbox on the first Escape and cancels the form on the second', async () => {
+    const { region, input, result, prompts } = open(form());
+    input.focus();
+    type(input, 'agent');
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    expect(prompts.handleEscape()).toBe(true);
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    expect(region.isConnected).toBe(true);
+    expect(prompts.handleEscape()).toBe(true);
+    await expect(result).resolves.toEqual({ status: 'cancelled' });
+  });
+
+  it('has no accessibility violations while the listbox is open', async () => {
+    const { parent, input } = open(form());
+    type(input, 'agent');
+    expect(await axe(parent)).toHaveNoViolations();
+  });
+});

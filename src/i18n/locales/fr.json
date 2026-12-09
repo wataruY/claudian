@@ -266,6 +266,18 @@
         "use": "Utiliser",
         "badge": "Suggéré"
       },
+      "notes": {
+        "input": "Ajouter une note ou un lien",
+        "suggestions": "Suggestions",
+        "recommended": "recommandé",
+        "remove": "Retirer {note}",
+        "max": "{max} éléments au maximum.",
+        "invalid": "Ce n'est pas un chemin du coffre : utilisez un chemin dans le coffre, comme records/note.md.",
+        "notInVault": "Seules les notes du coffre peuvent être ajoutées.",
+        "urlNotAllowed": "Les liens ne peuvent pas être ajoutés ici.",
+        "addUrl": "Ajouter le lien {url}",
+        "missing": "Absente du coffre"
+      },
       "list": {
         "add": "Ajouter une ligne",
         "remove": "Supprimer la ligne {row}"

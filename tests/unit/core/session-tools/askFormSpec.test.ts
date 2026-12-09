@@ -46,6 +46,7 @@ describe('claudian_ask_user_form decoding', () => {
     expect(spec.description.length).toBeLessThan(2500);
     expect(spec.description).toContain('root');
     expect(spec.description).toContain('TagPicker');
+    expect(spec.description).toContain('NotePicker');
     expect(spec.description).toContain('List {children');
     expect(spec.description).toContain('(place child only here)');
   });
@@ -216,6 +217,43 @@ describe('claudian_ask_user_form decoding', () => {
       ['an unknown key on the field', { color: 'red' }, /color/],
     ])('rejects %s', (_label, extra, pattern) => {
       expect(errorOf(field(extra))).toMatch(pattern);
+    });
+  });
+
+  describe('NotePicker', () => {
+    const notes = (extra: Record<string, unknown> = {}) => withComponents([
+      { id: 'root', component: 'NotePicker', label: 'Sources', value: { path: '/sources' }, ...extra },
+    ], { data: { sources: ['records/a.md'] } });
+    const suggestion = (value: string, extra: Record<string, unknown> = {}) => ({ value, ...extra });
+
+    it('accepts suggested vault paths with a reason, a folder, allowUrls and max', () => {
+      expect(decode(notes({
+        suggestions: [suggestion('records/rec-b.md', { description: 'Same decision', recommended: true }), suggestion('https://example.com/s/1')],
+        folder: 'records/',
+        allowUrls: true,
+        max: 3,
+      })).ok).toBe(true);
+      expect(decode(notes()).ok).toBe(true);
+    });
+
+    it('accepts a folder given without its trailing slash', () => {
+      expect(decode(notes({ folder: 'records', suggestions: [suggestion('records/rec-b.md')] })).ok).toBe(true);
+    });
+
+    it.each([
+      ['an unknown key', { color: 'red' }, /color/],
+      ['options', { options: [{ label: 'A', value: 'a' }] }, /options/],
+      ['more than 5 suggestions', { suggestions: ['a', 'b', 'c', 'd', 'e', 'f'].map(value => suggestion(`records/${value}.md`)) }, /suggestions/],
+      ['a non-integer max', { max: 1.5 }, /max/],
+      ['a link suggestion without allowUrls', { suggestions: [suggestion('https://example.com/s/1')] }, /"https:\/\/example\.com\/s\/1".*allowUrls/],
+      ['an absolute suggestion', { suggestions: [suggestion('/records/a.md')] }, /"\/records\/a\.md".*not a vault path/],
+      ['a suggestion with a ".." segment', { suggestions: [suggestion('records/../a.md')] }, /"records\/\.\.\/a\.md".*not a vault path/],
+      ['a suggestion outside the folder', { folder: 'records/', suggestions: [suggestion('daily/a.md')] }, /"daily\/a\.md".*outside the folder "records\/"/],
+      ['a duplicate suggestion', { suggestions: [suggestion('records/a.md'), suggestion(' records/a.md ')] }, /"records\/a\.md" is listed twice/],
+      ['an absolute folder', { folder: '/records/' }, /"folder".*vault folder/],
+      ['a value without a binding', { value: ['a'] }, /"root".*binding/],
+    ])('rejects %s', (_label, extra, pattern) => {
+      expect(errorOf(notes(extra))).toMatch(pattern);
     });
   });
 

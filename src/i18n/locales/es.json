@@ -266,6 +266,18 @@
         "use": "Usar",
         "badge": "Sugerido"
       },
+      "notes": {
+        "input": "Añadir nota o enlace",
+        "suggestions": "Sugerencias",
+        "recommended": "recomendada",
+        "remove": "Quitar {note}",
+        "max": "Como máximo {max} elementos.",
+        "invalid": "No es una ruta del vault: usa una ruta dentro del vault, como records/nota.md.",
+        "notInVault": "Solo se pueden añadir notas del vault.",
+        "urlNotAllowed": "Aquí no se pueden añadir enlaces.",
+        "addUrl": "Añadir enlace {url}",
+        "missing": "No está en el vault"
+      },
       "list": {
         "add": "Añadir fila",
         "remove": "Quitar la fila {row}"

@@ -8,6 +8,7 @@ import { isSafeRegex } from '../../../node_modules/@a2ui/web_core/src/v0_9/basic
 import { ASK_FORM_CATALOG_ID, getAskFormCatalog, LIST_MAX_ROWS } from './askFormCatalog';
 import { isRecord, listTemplateId, subtreeIds, templateMemberIds } from './askFormLists';
 import type { AskFormComponent, SessionToolAskFormArgs } from './askFormSpec';
+import { isVaultFolder, isVaultPath, isWebUrl, vaultFolderPrefix } from './obsidianNote';
 import { isValidTag, normalizeTag, tagKey } from './obsidianTag';
 
 const SURFACE_ID = 'form';
@@ -154,7 +155,8 @@ function emptyValue(component: Readonly<Record<string, unknown>>): unknown {
     case 'DateTimeInput': return '';
     case 'CheckBox': return false;
     case 'ChoicePicker':
-    case 'TagPicker': return [];
+    case 'TagPicker':
+    case 'NotePicker': return [];
     case 'Slider': return typeof component.min === 'number' ? component.min : 0;
     default: return undefined;
   }
@@ -208,7 +210,7 @@ export function unsupportedProblems(components: readonly CheckedComponent[]): st
       const earlier = lists.slice(0, lists.findIndex(list => list.name === name)).find(list => overlaps(list.path, rowsPath));
       if (earlier) problems.push(`${label}: its path "${rowsPath}" overlaps the rows of List "${earlier.name}" at "${earlier.path}"; each List needs its own path.`);
     }
-    for (const problem of tagPickerProblems(component)) problems.push(`${label}: ${problem}`);
+    for (const problem of [...tagPickerProblems(component), ...notePickerProblems(component)]) problems.push(`${label}: ${problem}`);
     for (const pattern of unsafeRegexPatterns(component.checks)) {
       problems.push(`${label}: the regex check pattern ${JSON.stringify(pattern)} is invalid or unsafe (no backreferences or nested repetition).`);
     }
@@ -231,6 +233,36 @@ function tagPickerProblems(component: Readonly<Record<string, unknown>>): string
     seen.add(tagKey(tag));
     return [];
   });
+}
+
+/** What is wrong with a NotePicker's folder or suggestions: a path outside the folder, a link without allowUrls, or one listed twice. */
+function notePickerProblems(component: Readonly<Record<string, unknown>>): string[] {
+  if (component.component !== 'NotePicker') return [];
+  const { folder, allowUrls, suggestions } = component;
+  const problems: string[] = [];
+  if (folder !== undefined && (typeof folder !== 'string' || !isVaultFolder(folder))) {
+    problems.push(`"folder" must be a vault folder such as "records/", relative to the vault root.`);
+  }
+  const prefix = typeof folder === 'string' && isVaultFolder(folder) ? vaultFolderPrefix(folder) : undefined;
+  const seen = new Set<string>();
+  if (!Array.isArray(suggestions)) return problems;
+  for (const suggestion of suggestions as unknown[]) {
+    if (typeof suggestion !== 'object' || suggestion === null) continue;
+    const value = String((suggestion as { value?: unknown }).value).trim();
+    if (seen.has(value)) {
+      problems.push(`suggestion ${JSON.stringify(value)} is listed twice.`);
+      continue;
+    }
+    seen.add(value);
+    if (isWebUrl(value)) {
+      if (allowUrls !== true) problems.push(`suggestion ${JSON.stringify(value)} is a link; set "allowUrls": true to offer links.`);
+    } else if (!isVaultPath(value)) {
+      problems.push(`suggestion ${JSON.stringify(value)} is not a vault path such as "records/note.md".`);
+    } else if (prefix !== undefined && !value.startsWith(prefix)) {
+      problems.push(`suggestion ${JSON.stringify(value)} is outside the folder "${prefix}".`);
+    }
+  }
+  return problems;
 }
 
 /** Every `regex` call pattern within `value`, at any depth, that web_core could never evaluate. */

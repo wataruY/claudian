@@ -157,6 +157,7 @@ export class SessionModel {
         render: (el, markdown) => { void this.presentation?.renderer.renderContent(el, markdown); },
         release: container => this.presentation?.renderer.releaseContent(container),
         vaultTags: () => vaultTagCounts(plugin.app),
+        vaultFiles: () => plugin.app.vault.getFiles().map(file => file.path),
       },
       onPendingChanged: (interactionId, pending) => session.signal({ type: 'interaction', interactionId, pending }),
     });

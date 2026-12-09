@@ -266,6 +266,18 @@
         "use": "Übernehmen",
         "badge": "Vorschlag"
       },
+      "notes": {
+        "input": "Notiz oder Link hinzufügen",
+        "suggestions": "Vorschläge",
+        "recommended": "empfohlen",
+        "remove": "{note} entfernen",
+        "max": "Höchstens {max} Einträge.",
+        "invalid": "Kein Vault-Pfad: Verwenden Sie einen Pfad im Vault, etwa records/notiz.md.",
+        "notInVault": "Nur Notizen aus dem Vault können hinzugefügt werden.",
+        "urlNotAllowed": "Hier können keine Links hinzugefügt werden.",
+        "addUrl": "Link hinzufügen: {url}",
+        "missing": "Nicht im Vault"
+      },
       "list": {
         "add": "Zeile hinzufügen",
         "remove": "Zeile {row} entfernen"
