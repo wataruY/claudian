@@ -98,6 +98,29 @@ describe('NotePicker', () => {
     await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['notes/Design A.md'] } });
   });
 
+  it('lists every note the typed words match, not only the one a name resolves to', () => {
+    const { region, input } = open(form({ suggestions: [] }), host(['notes/Design A.md', 'other/Design A copy.md', ...FILES]));
+    type(input, 'Design A');
+    expect(listed(region).map(row => `${rowName(row).folder}${rowName(row).name}`).sort()).toEqual(['notes/Design A', 'other/Design A copy']);
+  });
+
+  it('does not add a note again when a suggestion has the name of an initial value', async () => {
+    const { region, result } = open(form({ suggestions: [{ value: 'Design A' }] }, { sources: ['Design A'] }), host(['notes/Design A.md', ...FILES]));
+    fireEvent.click(within(region).getByRole('checkbox', { name: /Design A/ }));
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: [] } });
+  });
+
+  it('lists a suggestion the vault lacks as its own disabled row, beside the note of the same name', () => {
+    const { region } = open(form({ suggestions: [{ value: 'Design A' }, { value: 'notes/Design A.md' }] }), host(['notes/Design A.md', ...FILES]));
+    const rows = within(region).getAllByRole('checkbox');
+    expect(rows.map(row => [row.getAttribute('aria-disabled') === 'true', `${rowName(row).folder}${rowName(row).name}`])).toEqual([
+      [true, 'Design A'],
+      [false, 'notes/Design A'],
+    ]);
+    expect(rows[0].textContent).toContain(t('chat.form.notes.missing'));
+  });
+
   it('resolves a typed note name on Enter after the listbox closed, to the one note it names', async () => {
     const { region, input, result } = open(form({ suggestions: [] }), host(['notes/Design A.md', ...FILES]));
     keystrokes(input, 'Design A');
