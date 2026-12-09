@@ -43,12 +43,21 @@ describe('claudian_ask_user_form decoding', () => {
     const spec = SESSION_TOOL_SPECS.find(item => item.name === TOOL)!;
     expect(spec).toBeDefined();
     expect(spec.inputSchema.required).toEqual(['components']);
-    expect(spec.description.length).toBeLessThan(2500);
+    expect(spec.description.length).toBeLessThan(2800);
     expect(spec.description).toContain('root');
     expect(spec.description).toContain('TagPicker');
     expect(spec.description).toContain('NotePicker');
     expect(spec.description).toContain('List {children');
     expect(spec.description).toContain('(place child only here)');
+  });
+
+  it('keeps the rules the model acts on: cancel ends the turn, embeds, checks block submit, formatString follows the data', () => {
+    const { description } = SESSION_TOOL_SPECS.find(item => item.name === TOOL)!;
+    expect(description).toContain('on a timeout or harness cancel, end the turn');
+    expect(description).toContain('![[Note#heading]]');
+    expect(description).toContain('submit is blocked with the message until it holds');
+    expect(description).toContain('which follows the data');
+    expect(description).not.toContain('}}, (also');
   });
 
   it('decodes a valid form', () => {
