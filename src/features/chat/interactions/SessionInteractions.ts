@@ -1,12 +1,14 @@
 import { Notice } from 'obsidian';
 
 import type { ProviderActionKind, ProviderApprovalInteractionRequest } from '@/core/execution';
-import type { SessionToolAskFormArgs, SessionToolAskFormResult } from '@/core/session-tools/askFormSpec';
+import type { SessionToolAskFormArgs, SessionToolAskFormContinuation, SessionToolAskFormResult } from '@/core/session-tools/askFormSpec';
 import { type AskFormSurface, createAskFormSurface } from '@/core/session-tools/AskFormSurface';
-import { TOOL_ASK_USER_QUESTION } from '@/core/tools/toolNames';
+import { applyAskFormContinuation } from '@/core/session-tools/askFormUpdate';
+import { TOOL_ASK_USER_QUESTION, TOOL_CLAUDIAN_ASK_USER_FORM } from '@/core/tools/toolNames';
 import type { ApprovalDecision, AskUserAnswers, ToolCallInfo } from '@/core/types';
 import { askOptionValue, parseAskUserQuestions, validateAskUserAnswers } from '@/features/chat/interactions/askUserQuestions';
-import { type AskFormHost, InlineA2UIForm } from '@/features/chat/interactions/InlineA2UIForm';
+import { blocksSession, type FormEvent, type FormLife, type LateFormAnswer, nextFormPhase } from '@/features/chat/interactions/FormLifecycle';
+import { type AskFormHost, InlineA2UIForm, type InlineFormAction, type InlineFormView } from '@/features/chat/interactions/InlineA2UIForm';
 import { type InlineActionPicker, type InlineAskQuestionConfig, InlineAskUserQuestion } from '@/features/chat/interactions/InlineAskUserQuestion';
 import { QuestionInteractionState } from '@/features/chat/interactions/QuestionInteractionState';
 import { setToolIcon } from '@/features/chat/rendering/tools/toolContentPrimitives';
@@ -86,7 +88,7 @@ type PendingPromptKind =
   | { readonly kind: 'question' }
   | { readonly kind: 'async-question'; readonly asyncQuestion: { tool: ToolCallInfo; readonly abort: AbortController } }
   | { readonly kind: 'approval'; readonly approval: ApprovalPromptRequest }
-  | { readonly kind: 'form'; readonly form: SessionToolAskFormArgs };
+  | { readonly kind: 'form' };
 
 type QuestionPromptKind = Exclude<PendingPromptKind, { readonly kind: 'form' }>;
 type FormPromptKind = Extract<PendingPromptKind, { readonly kind: 'form' }>;
@@ -106,33 +108,16 @@ type QuestionPrompt = InlinePromptOptions & {
 };
 
 /**
- * How a form can still be answered after the harness gave up on the call (its timeout or a
- * disconnect). Without it, that cancellation closes the form like any other abort.
+ * A form keeps its own surface (the answers so far), its stored form and its lifecycle; it shares
+ * only the pending map and its hooks. `form` takes the data the answers became after each continuation.
  */
-export interface LateFormAnswer {
-  /** The harness giving up on the call; the form detaches instead of closing. */
-  readonly nativeCancel: AbortSignal;
-  /** Ends a detached form: the binding that owned the call was released. */
-  readonly lifetime: AbortSignal;
-  /** Delivers the answer as a new user message; rejects when it cannot, and the form stays open. */
-  send(values: Record<string, unknown>): Promise<void>;
-}
-
-/**
- * A form's lifecycle before it is done (done = removed from the pending map). Attached, it waits on
- * the tool call. Detached, it waits for the user to send the answer later; delivering is that wait
- * while a send is in flight. `release` drops the signal listeners of the phase.
- */
-type FormLife =
-  | { readonly phase: 'attached'; readonly signal?: AbortSignal; readonly late?: LateFormAnswer;
-    readonly resolve: (result: SessionToolAskFormResult) => void; readonly release: () => void }
-  | { readonly phase: 'detached' | 'delivering'; readonly late: LateFormAnswer; readonly release: () => void };
-
-/** A form keeps its own surface (the answers so far) and lifecycle; it shares only the pending map and its hooks. */
 type FormPrompt = FormPromptKind & {
   readonly since: number;
-  readonly surface: AskFormSurface;
+  form: SessionToolAskFormArgs;
+  surface: AskFormSurface;
   life: FormLife;
+  /** The agent's latest reply to a continuation, shown in the form until the next continuation replaces it. */
+  reply: string | undefined;
   inline: InlineA2UIForm | null;
 };
 
@@ -261,9 +246,10 @@ export class SessionInteractions {
   }
 
   /**
-   * Resolves when the user submits or cancels, or when the signal aborts or the prompt is dismissed.
-   * With `late`, the harness cancelling the call detaches the form instead: it resolves cancelled
-   * now, stays open, and sends the user's answer through `late.send`.
+   * Resolves when the user submits or cancels, when the signal aborts or the prompt is dismissed, or
+   * with a request when the user asks the agent (`allowRequests`). With `late`, the harness cancelling
+   * the call detaches the form instead: it resolves cancelled now, stays open, and sends the user's
+   * answer or request through `late`.
    */
   askForm(interactionId: string, form: SessionToolAskFormArgs, signal?: AbortSignal, late?: LateFormAnswer): Promise<SessionToolAskFormResult> {
     if (signal?.aborted || late?.nativeCancel.aborted) return Promise.resolve({ status: 'cancelled' });
@@ -271,26 +257,41 @@ export class SessionInteractions {
     const surface = createAskFormSurface(form);
     if (!surface.ok) return Promise.reject(new Error(surface.error));
     return new Promise(resolve => {
-      const onAbort = () => {
-        // Stop and the harness's timeout both abort the merged signal; only the native cause detaches.
-        if (late?.nativeCancel.aborted) this.#detachForm(interactionId, entry);
-        else this.#finishForm(interactionId, entry, { status: 'cancelled' });
-      };
-      const onNativeCancel = () => this.#detachForm(interactionId, entry);
       const entry: FormPrompt = {
-        kind: 'form', since: Date.now(), form: structuredClone(form), surface: surface.form, inline: null,
-        life: {
-          phase: 'attached', signal, late, resolve,
-          release: () => {
-            signal?.removeEventListener('abort', onAbort);
-            late?.nativeCancel.removeEventListener('abort', onNativeCancel);
-          },
-        },
+        kind: 'form', since: Date.now(), form: structuredClone(form), surface: surface.form, reply: undefined, inline: null,
+        // A placeholder until #attach gives the call its life; the entry is registered only after that.
+        life: { phase: 'attached', late, resolve, release: () => undefined },
       };
       this.#register(interactionId, entry);
-      signal?.addEventListener('abort', onAbort, { once: true });
-      late?.nativeCancel.addEventListener('abort', onNativeCancel, { once: true });
-      this.#mount(interactionId, entry);
+      this.#attach(interactionId, entry, signal, late, resolve);
+    });
+  }
+
+  /**
+   * The agent continues a form it asked the user about, by its formId. The form re-attaches to this
+   * call with the update applied to the user's current answers, and blocks again like `askForm`.
+   * Rejects, and changes nothing, when the form is not waiting for a continuation or the update is refused.
+   */
+  continueForm(call: SessionToolAskFormContinuation, signal?: AbortSignal, late?: LateFormAnswer): Promise<SessionToolAskFormResult> {
+    const entry = this.pending.get(call.formId);
+    if (entry?.kind !== 'form' || nextFormPhase(entry.life.phase, 'continue') === undefined) {
+      return Promise.reject(new Error(notContinuable(call.formId, entry)));
+    }
+    if (signal?.aborted || late?.nativeCancel.aborted) return Promise.resolve({ status: 'cancelled' });
+    const applied = applyAskFormContinuation(entry.form, call.input, entry.surface.values());
+    if (!applied.ok) return Promise.reject(new Error(applied.error));
+    const surface = createAskFormSurface(applied.args);
+    if (!surface.ok) return Promise.reject(new Error(surface.error));
+    return new Promise(resolve => {
+      entry.life.release();
+      entry.inline?.disposePresentation();
+      entry.inline = null;
+      entry.surface.dispose();
+      entry.surface = surface.form;
+      entry.form = applied.args;
+      entry.reply = applied.reply;
+      this.#attach(call.formId, entry, signal, late, resolve);
+      this.#publish();
     });
   }
 
@@ -409,8 +410,7 @@ export class SessionInteractions {
     if (!parent) return;
     this.#restorePresentation = this.deps.onBeforeShow?.();
     const inline = entry.kind === 'form'
-      ? new InlineA2UIForm(parent, entry.form, entry.surface, result => this.#answerForm(id, entry, result),
-        entry.life.phase === 'attached' ? undefined : t('chat.form.detachedNote'), this.deps.formHost)
+      ? new InlineA2UIForm(parent, entry.form, entry.surface, action => this.#answerForm(id, entry, action), formView(entry), this.deps.formHost)
       : new InlineAskUserQuestion(parent, entry.input,
         result => this.#finish(id, entry, result), undefined,
         { ...entry.config, state: entry.state, ...(entry.kind === 'approval' && !entry.config?.actionPicker ? { headerEl: createApprovalHeader(parent, entry.approval) } : {}) });
@@ -539,37 +539,120 @@ export class SessionInteractions {
     if (life.phase === 'attached') life.resolve(result);
   }
 
+  /** The form waits on a call: the call's abort cancels it, and the harness giving up on the call detaches it. */
+  #attach(
+    id: string,
+    entry: FormPrompt,
+    signal: AbortSignal | undefined,
+    late: LateFormAnswer | undefined,
+    resolve: (result: SessionToolAskFormResult) => void,
+  ): void {
+    const onAbort = () => {
+      // Stop and the harness's timeout both abort the merged signal; only the native cause detaches.
+      if (late?.nativeCancel.aborted) this.#detachForm(id, entry);
+      else this.#finishForm(id, entry, { status: 'cancelled' });
+    };
+    const onNativeCancel = () => this.#detachForm(id, entry);
+    entry.life = {
+      phase: 'attached', late, resolve,
+      release: () => {
+        signal?.removeEventListener('abort', onAbort);
+        late?.nativeCancel.removeEventListener('abort', onNativeCancel);
+      },
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    late?.nativeCancel.addEventListener('abort', onNativeCancel, { once: true });
+    this.#mount(id, entry);
+  }
+
+  /** The form waits with no call: the session's lifetime ends it, and it holds nothing. */
+  #waitLater(id: string, entry: FormPrompt, late: LateFormAnswer, phase: 'awaiting' | 'detached'): void {
+    const end = () => this.#finishForm(id, entry, { status: 'cancelled' });
+    late.lifetime.addEventListener('abort', end, { once: true });
+    entry.life = { phase, late, release: () => late.lifetime.removeEventListener('abort', end) };
+  }
+
   /** The harness gave up on the call: end the call, keep the form, and wait for the user to send it later. */
   #detachForm(id: string, entry: FormPrompt): void {
     const { life } = entry;
     if (this.pending.get(id) !== entry || life.phase !== 'attached' || !life.late) return;
     const { late, resolve } = life;
     life.release();
-    const end = () => this.#finishForm(id, entry, { status: 'cancelled' });
-    late.lifetime.addEventListener('abort', end, { once: true });
-    entry.life = { phase: 'detached', late, release: () => late.lifetime.removeEventListener('abort', end) };
+    this.#waitLater(id, entry, late, 'detached');
     // It no longer blocks the session, which listeners must hear even though the pending set is unchanged.
     this.#publish();
     resolve({ status: 'cancelled' });
-    if (late.lifetime.aborted) return end();
+    if (late.lifetime.aborted) return this.#finishForm(id, entry, { status: 'cancelled' });
+    this.#remount(id, entry);
+  }
+
+  #remount(id: string, entry: FormPrompt): void {
     entry.inline?.disposePresentation();
     entry.inline = null;
     this.#mount(id, entry);
   }
 
-  /** What the form's own buttons do: answer the call while attached, send a late answer once detached. */
-  #answerForm(id: string, entry: FormPrompt, result: SessionToolAskFormResult): void {
+  /** What the form's own controls do, through the lifecycle table: an action its phase does not take is ignored. */
+  #answerForm(id: string, entry: FormPrompt, action: InlineFormAction): void {
+    const event: FormEvent = action.status === 'asked' ? 'ask' : action.status === 'cancelled' ? 'cancel' : 'answer';
+    const next = nextFormPhase(entry.life.phase, event);
+    if (next === undefined) return;
+    if (action.status === 'asked') return this.#ask(id, entry, action.request);
+    if (action.status === 'cancelled') return this.#finishForm(id, entry, { status: 'cancelled' });
+    if (next === 'done') return this.#finishForm(id, entry, { status: 'submitted', values: action.values });
+    this.#deliver(id, entry, action.values);
+  }
+
+  /** Sends the user's answer as a message. The form closes once it is sent; when the send fails, the form reopens in the phase the send began from. */
+  #deliver(id: string, entry: FormPrompt, values: Readonly<Record<string, unknown>>): void {
     const { life } = entry;
-    if (life.phase === 'delivering') return;
-    if (life.phase === 'attached' || result.status === 'cancelled') return this.#finishForm(id, entry, result);
-    entry.life = { ...life, phase: 'delivering' };
-    life.late.send(result.values).then(
-      () => this.#finishForm(id, entry, result),
+    if (life.phase !== 'awaiting' && life.phase !== 'detached') return;
+    entry.life = { ...life, phase: 'delivering', reopen: life.phase };
+    const { title } = entry.form;
+    life.late.send({ kind: 'answer', ...(title !== undefined ? { title } : {}), values }).then(
+      () => this.#finishForm(id, entry, { status: 'submitted', values }),
       (error: unknown) => {
-        if (this.pending.get(id) === entry && entry.life.phase === 'delivering') entry.life = { ...entry.life, phase: 'detached' };
+        if (this.pending.get(id) === entry && entry.life.phase === 'delivering') {
+          entry.life = { phase: entry.life.reopen, late: entry.life.late, release: entry.life.release };
+        }
         new Notice(t('chat.form.sendFailed', { error: error instanceof Error ? error.message : String(error) }));
       },
     );
+  }
+
+  /**
+   * A question for the agent. An attached call returns it and the form waits for a continuation; a
+   * waiting or detached form sends it as a message, and a detached form then waits for the continuation.
+   */
+  #ask(id: string, entry: FormPrompt, request: string): void {
+    if (entry.form.allowRequests !== true) return;
+    const { life } = entry;
+    if (life.phase === 'attached') {
+      if (!life.late) return;
+      const { late, resolve } = life;
+      life.release();
+      if (late.lifetime.aborted) return this.#finishForm(id, entry, { status: 'cancelled' });
+      this.#waitLater(id, entry, late, 'awaiting');
+      this.#publish();
+      resolve({ status: 'request', formId: id, request, values: entry.surface.values() });
+      entry.inline?.clearRequest();
+      this.#syncNote(entry);
+      return;
+    }
+    const { title } = entry.form;
+    life.late.send({ kind: 'request', formId: id, ...(title !== undefined ? { title } : {}), request, values: entry.surface.values() }).then(
+      () => {
+        if (this.pending.get(id) !== entry) return;
+        if (entry.life.phase === 'detached') entry.life = { ...entry.life, phase: 'awaiting' };
+        entry.inline?.clearRequest();
+        this.#syncNote(entry);
+      },
+      (error: unknown) => new Notice(t('chat.form.askFailed', { error: error instanceof Error ? error.message : String(error) })),
+    );
+  }
+
+  #syncNote(entry: FormPrompt): void {
+    entry.inline?.setNote(formNote(entry.life.phase));
   }
 
   #publish(): void {
@@ -636,7 +719,31 @@ function formLabel(form: SessionToolAskFormArgs): string {
 }
 
 function isWaitingForLaterSend(entry: PendingPrompt): boolean {
-  return entry.kind === 'form' && entry.life.phase !== 'attached';
+  return entry.kind === 'form' && !blocksSession(entry.life.phase);
+}
+
+/** The note under a form's title: how its answer will go, from its phase. */
+function formNote(phase: FormLife['phase']): string | undefined {
+  if (phase === 'attached') return undefined;
+  return phase === 'awaiting' ? t('chat.form.awaitingNote') : t('chat.form.detachedNote');
+}
+
+function formView(entry: FormPrompt): InlineFormView {
+  return {
+    note: formNote(entry.life.phase),
+    ...(entry.reply !== undefined ? { reply: entry.reply } : {}),
+    canAsk: entry.form.allowRequests === true && entry.life.late !== undefined,
+  };
+}
+
+/** Why a continuation cannot reach a form. It is model-facing, so it names the way out. */
+function notContinuable(formId: string, entry: PendingPrompt | undefined): string {
+  const newForm = `To ask a new form, call ${TOOL_CLAUDIAN_ASK_USER_FORM} with components.`;
+  if (entry?.kind !== 'form') {
+    return `No open form "${formId}". It may already be submitted or cancelled, and then its answer arrives as <form_response>. ${newForm}`;
+  }
+  const why = entry.life.phase === 'attached' ? 'the user is still answering it' : 'its answer is waiting to be sent or is being sent';
+  return `Form "${formId}" is not waiting for a continuation: ${why}. ${newForm}`;
 }
 
 function snapshotPending(interactionId: string, entry: PendingPrompt): PendingInteractionSnapshot {

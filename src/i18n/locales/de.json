@@ -248,6 +248,16 @@
       "submit": "Absenden",
       "cancelled": "Abgebrochen",
       "detachedNote": "Diese Anfrage ist abgelaufen. Deine Antwort wird als neue Nachricht gesendet.",
+      "askFailed": "Die Frage konnte nicht gesendet werden: {error}",
+      "awaitingNote": "Mit Senden geht deine Antwort als neue Nachricht raus.",
+      "ask": {
+        "label": "Den Agenten fragen",
+        "placeholder": "Zu einem Vorschlag fragen oder ergänzen, was im Formular fehlt",
+        "submit": "Fragen"
+      },
+      "reply": {
+        "label": "Antwort des Agenten"
+      },
       "sendFailed": "Die Antwort konnte nicht gesendet werden: {error}",
       "tags": {
         "input": "Tag hinzufügen",

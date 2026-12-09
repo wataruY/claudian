@@ -23,9 +23,10 @@ export interface ProviderSessionToolPort {
   send(args: SessionToolSendMessageArgs, signal: AbortSignal): Promise<SessionToolSendMessageResult>;
   read(args: SessionToolReadSessionArgs, signal: AbortSignal): Promise<SessionToolReadSessionResult>;
   /**
-   * Blocks until the user submits or cancels the form, or the signal aborts. `nativeCancel` is the
-   * part of `signal` that is the harness giving up on the call; the form then stays open and
-   * delivers the answer as a new user message. Any other abort of `signal` cancels the form.
+   * Blocks until the user submits, cancels or asks the agent (`request`), or the signal aborts. A
+   * call without components continues the open form named by its formId. `nativeCancel` is the part
+   * of `signal` that is the harness giving up on the call; the form then stays open and delivers the
+   * answer or a request as a new user message. Any other abort of `signal` cancels the form.
    */
   askForm(args: SessionToolAskFormCall, signal: AbortSignal, nativeCancel?: AbortSignal): Promise<SessionToolAskFormResult>;
 }

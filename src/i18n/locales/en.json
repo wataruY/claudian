@@ -248,6 +248,16 @@
       "submit": "Submit",
       "cancelled": "Cancelled",
       "detachedNote": "This request timed out. Your answer will be sent as a new message.",
+      "askFailed": "Could not send the question: {error}",
+      "awaitingNote": "Submit sends your answer as a new message.",
+      "ask": {
+        "label": "Ask the agent",
+        "placeholder": "Ask about a suggestion, or add what the form missed",
+        "submit": "Ask"
+      },
+      "reply": {
+        "label": "Agent reply"
+      },
       "sendFailed": "Could not send the answer: {error}",
       "tags": {
         "input": "Add a tag",

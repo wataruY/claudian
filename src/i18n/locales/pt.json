@@ -248,6 +248,16 @@
       "submit": "Enviar",
       "cancelled": "Cancelado",
       "detachedNote": "Este pedido expirou. A sua resposta será enviada como uma nova mensagem.",
+      "askFailed": "Não foi possível enviar a pergunta: {error}",
+      "awaitingNote": "Enviar manda sua resposta como uma nova mensagem.",
+      "ask": {
+        "label": "Perguntar ao agente",
+        "placeholder": "Pergunte sobre uma sugestão ou acrescente o que faltou no formulário",
+        "submit": "Perguntar"
+      },
+      "reply": {
+        "label": "Resposta do agente"
+      },
       "sendFailed": "Não foi possível enviar a resposta: {error}",
       "tags": {
         "input": "Adicionar uma etiqueta",

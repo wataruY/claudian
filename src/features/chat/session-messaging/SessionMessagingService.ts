@@ -25,8 +25,10 @@ import type { AskUserAnswers, ChatMessage, Conversation, ConversationMeta } from
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { getChatSettingsSnapshot } from '@/features/chat/ChatSettings';
 import type { SessionToolBinding } from '@/features/chat/execution/ChatExecutionCoordinator';
+import type { LateFormMessage } from '@/features/chat/interactions/FormLifecycle';
 import type { PendingInteractionSnapshot } from '@/features/chat/interactions/SessionInteractions';
 import { formatLastReply, formatSessionSnapshot } from '@/features/chat/session-messaging/formatSessionSnapshot';
+import { lateFormText } from '@/features/chat/session-messaging/lateFormMessage';
 import type { ChatSessionRuntime } from '@/features/chat/sessions/ChatSessionRuntime';
 import { setSessionReasoningSelection } from '@/features/chat/sessions/sessionSettings';
 import { throwIfAborted } from '@/utils/abort';
@@ -138,16 +140,16 @@ export class SessionMessagingService {
     nativeCancel: AbortSignal | undefined,
     lifetime: AbortSignal,
   ): Promise<SessionToolAskFormResult> {
-    if ('formId' in args) return Promise.reject(new Error(`No open form "${args.formId}".`));
     const model = this.liveModel(conversationId);
     if (!model) return Promise.reject(new Error('This session is not open in a chat view, so the user cannot be asked. Ask in your reply instead.'));
     // A form the harness gave up on still delivers its answer, as the next message of this session.
     const late = nativeCancel && {
       nativeCancel, lifetime,
-      send: async (values: Record<string, unknown>) => {
-        await this.sendAsUser(conversationId, { text: formResponseText(args.title, values), mode: 'steer' });
+      send: async (message: LateFormMessage) => {
+        await this.sendAsUser(conversationId, { text: lateFormText(message), mode: 'steer' });
       },
     };
+    if ('formId' in args) return model.inlinePrompts.continueForm(args, signal, late);
     return model.inlinePrompts.askForm(`form:${crypto.randomUUID()}`, args, signal, late);
   }
 
@@ -454,8 +456,3 @@ function formatOptions(options: readonly string[]): string {
   return options.length > 0 ? options.join(', ') : 'none';
 }
 
-/** The message a late form answer arrives as; the title is an XML attribute, so quotes and markup are escaped. */
-function formResponseText(title: string | undefined, values: Record<string, unknown>): string {
-  const attribute = title === undefined ? '' : ` title="${title.replace(/[&"<>]/g, char => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[char]!)}"`;
-  return `<form_response${attribute}>${JSON.stringify({ values })}</form_response>`;
-}

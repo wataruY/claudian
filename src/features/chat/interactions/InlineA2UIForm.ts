@@ -1,6 +1,6 @@
 import type { GenericBinder } from '@a2ui/web_core/resolution';
 
-import type { SessionToolAskFormArgs, SessionToolAskFormResult } from '@/core/session-tools/askFormSpec';
+import type { SessionToolAskFormArgs } from '@/core/session-tools/askFormSpec';
 import type { AskFormProps, AskFormSurface } from '@/core/session-tools/AskFormSurface';
 import { type CandidatePicker } from '@/features/chat/interactions/CandidatePicker';
 import { NotePicker, type NoteSuggestion } from '@/features/chat/interactions/NotePicker';
@@ -113,10 +113,29 @@ class FormScope {
   }
 }
 
+/** What the form reports from its own controls: a submit or a cancel, or a question for the agent. */
+export type InlineFormAction =
+  | { readonly status: 'submitted'; readonly values: Readonly<Record<string, unknown>> }
+  | { readonly status: 'cancelled' }
+  | { readonly status: 'asked'; readonly request: string };
+
+/** What the session shows around the form's controls: the note follows the phase, the reply follows each continuation. */
+export interface InlineFormView {
+  /** Shown under the title, e.g. how the answer will go. */
+  readonly note?: string;
+  /** The agent's latest reply to a continuation, as Markdown; shown above the ask box. */
+  readonly reply?: string;
+  /** Whether the ask box shows: the form allows requests and a late channel can carry them. */
+  readonly canAsk: boolean;
+}
+
 /** Renders an A2UI form inline in the chat view; the surface owns the data and the checks, the session owns the surface. */
 export class InlineA2UIForm {
   private containerEl: HTMLElement | null;
   private rootEl: HTMLElement | null = null;
+  private noteEl: HTMLElement | null = null;
+  private askInputEl: HTMLTextAreaElement | null = null;
+  private askButtonEl: HTMLButtonElement | null = null;
   private readonly root = new FormScope();
   private readonly boundKeyDown: (event: KeyboardEvent) => void;
 
@@ -124,9 +143,8 @@ export class InlineA2UIForm {
     containerEl: HTMLElement,
     private readonly form: SessionToolAskFormArgs,
     private readonly surface: AskFormSurface,
-    private readonly onDone: (result: SessionToolAskFormResult) => void,
-    /** Shown under the title, e.g. that the answer will go as a new message. */
-    private readonly note?: string,
+    private readonly onDone: (action: InlineFormAction) => void,
+    private readonly view: InlineFormView,
     /** Without it, descriptions show as plain text and tag completion offers only the agent's suggestions. */
     private readonly host?: AskFormHost,
   ) {
@@ -148,9 +166,15 @@ export class InlineA2UIForm {
     });
     this.rootEl = rootEl;
     rootEl.createDiv({ cls: 'claudian-ask-inline-title', text: title });
-    if (this.note) rootEl.createDiv({ cls: 'claudian-a2ui-form-note', text: this.note });
+    this.noteEl = rootEl.createDiv({ cls: 'claudian-a2ui-form-note' });
+    this.setNote(this.view.note);
     const bodyEl = rootEl.createDiv({ cls: 'claudian-a2ui-form-body' });
     this.#renderComponent(this.root, bodyEl, 'root', '/');
+    if (this.view.reply !== undefined) {
+      const replyEl = rootEl.createDiv({ cls: 'claudian-a2ui-form-reply', attr: { role: 'region', 'aria-label': t('chat.form.reply.label') } });
+      this.#renderMarkdown(replyEl, this.view.reply);
+    }
+    if (this.view.canAsk) this.#renderAsk(rootEl);
 
     const actionsEl = rootEl.createDiv({ cls: 'claudian-a2ui-form-actions' });
     const cancelEl = actionsEl.createEl('button', { cls: 'claudian-a2ui-form-button', text: t('common.cancel'), attr: { type: 'button' } });
@@ -168,6 +192,19 @@ export class InlineA2UIForm {
 
   setVisible(visible: boolean): void {
     if (this.rootEl) this.rootEl.hidden = !visible;
+  }
+
+  /** Shows how the answer will go under the title, or hides the note when there is none. */
+  setNote(note: string | undefined): void {
+    if (!this.noteEl) return;
+    this.noteEl.setText(note ?? '');
+    this.noteEl.hidden = note === undefined;
+  }
+
+  /** Empties the ask box once its question went out. */
+  clearRequest(): void {
+    if (this.askInputEl) this.askInputEl.value = '';
+    if (this.askButtonEl) this.askButtonEl.disabled = true;
   }
 
   get element(): HTMLElement | null { return this.rootEl; }
@@ -189,6 +226,9 @@ export class InlineA2UIForm {
     if (this.rootEl) this.host?.release(this.rootEl);
     this.rootEl?.remove();
     this.rootEl = null;
+    this.noteEl = null;
+    this.askInputEl = null;
+    this.askButtonEl = null;
     this.containerEl = null;
     this.root.dispose();
   }
@@ -209,6 +249,25 @@ export class InlineA2UIForm {
 
   #cancel(): void {
     this.onDone({ status: 'cancelled' });
+  }
+
+  /** The ask box: a question or extra context for the agent, sent without closing the form. */
+  #renderAsk(rootEl: HTMLElement): void {
+    const askEl = rootEl.createDiv({ cls: 'claudian-a2ui-form-ask' });
+    const id = `claudian-a2ui-${fieldSequence++}`;
+    askEl.createEl('label', { cls: 'claudian-a2ui-label', text: t('chat.form.ask.label'), attr: { for: id } });
+    const inputEl = askEl.createEl('textarea', { cls: 'claudian-a2ui-input', attr: { id, rows: '2', placeholder: t('chat.form.ask.placeholder') } });
+    const buttonEl = askEl.createEl('button', { cls: 'claudian-a2ui-form-button', text: t('chat.form.ask.submit'), attr: { type: 'button' } });
+    buttonEl.disabled = true;
+    inputEl.addEventListener('input', () => { buttonEl.disabled = inputEl.value.trim() === ''; });
+    buttonEl.addEventListener('click', () => this.#ask(inputEl.value));
+    this.askInputEl = inputEl;
+    this.askButtonEl = buttonEl;
+  }
+
+  #ask(text: string): void {
+    const request = text.trim();
+    if (request !== '') this.onDone({ status: 'asked', request });
   }
 
   #submit(): void {

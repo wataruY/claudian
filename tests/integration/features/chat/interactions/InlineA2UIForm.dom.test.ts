@@ -294,7 +294,7 @@ describe('A2UI form after the harness gives up on the call', () => {
     const sent: Record<string, unknown>[] = [];
     const result = prompts.askForm('form-1', FORM, run.signal, {
       nativeCancel: nativeCancel.signal, lifetime: lifetime.signal,
-      send: async (values) => { sent.push(values); await send(values); },
+      send: async message => { sent.push(message.values as Record<string, unknown>); await send(message.values as Record<string, unknown>); },
     });
     const region = () => within(parent).getByRole('region', { name: FORM.title! });
     /** What the harness timing out does: the native signal aborts and, merged in, so does the run signal. */
