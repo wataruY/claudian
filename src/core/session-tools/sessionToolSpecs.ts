@@ -321,6 +321,7 @@ const ASK_FORM_DESCRIPTION = [
   'At most 60 components; a List template counts once; errors list every problem.',
   'Returns {status: "submitted", values} (every bound key) or {status: "cancelled"}.',
   'allowRequests: true lets the user ask you mid-form; you get {status:"request", formId, request, values}; reply by calling with {formId, update?, reply?} (only suggestions, descriptions, text) to keep waiting.',
+  'A form the harness gave up on, or one waiting after a request, sends later messages as <form_request formId="…"> for an ask, or <form_response> for the answer.',
 ].join(' ');
 
 export const SESSION_TOOL_SPECS: readonly SessionToolSpec[] = [

@@ -43,7 +43,7 @@ describe('claudian_ask_user_form decoding', () => {
     const spec = SESSION_TOOL_SPECS.find(item => item.name === TOOL)!;
     expect(spec).toBeDefined();
     expect(spec.inputSchema.required).toBeUndefined();
-    expect(spec.description.length).toBeLessThan(2800);
+    expect(spec.description.length).toBeLessThan(3000);
     expect(spec.description).toContain('root');
     expect(spec.description).toContain('TagPicker');
     expect(spec.description).toContain('NotePicker');
@@ -742,7 +742,7 @@ describe('claudian_ask_user_form allowRequests and continuation calls', () => {
     expect(spec.description).toContain('{status:"request", formId, request, values}');
     expect(spec.description).toContain('{formId, update?, reply?}');
     expect(spec.description).toContain('<form_request formId="');
-    expect(spec.description.length).toBeLessThan(2800);
+    expect(spec.description.length).toBeLessThan(3000);
     expect(Object.keys(spec.inputSchema.properties)).toEqual(expect.arrayContaining(['allowRequests', 'formId', 'update', 'reply']));
   });
 
