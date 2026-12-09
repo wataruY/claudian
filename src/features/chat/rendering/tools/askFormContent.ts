@@ -1,3 +1,4 @@
+import { isRecord, listTemplateId, subtreeIds, templateMemberIds } from '@/core/session-tools/askFormLists';
 import { type AskFormComponent, decodeAskFormArgs } from '@/core/session-tools/askFormSpec';
 import type { ToolCallInfo } from '@/core/types';
 import { renderLinesExpanded } from '@/features/chat/rendering/tools/toolContentPrimitives';
@@ -66,6 +67,32 @@ function formatValue(component: AskFormComponent, value: unknown): string {
   return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 }
 
+function labelOf(component: AskFormComponent): string {
+  return typeof component.label === 'string' ? component.label : component.id;
+}
+
+/** One pair per template input for each row of a List, numbered; a List with no rows shows its label alone. */
+function renderListRows(fields: HTMLElement, components: readonly AskFormComponent[], list: AskFormComponent, values: Readonly<Record<string, unknown>> | undefined): void {
+  const templateId = listTemplateId(list);
+  const { path } = list.children as { path: string };
+  const found = values === undefined ? undefined : valueAt(values, path);
+  const rows: unknown[] = Array.isArray(found) ? found : [];
+  if (templateId === undefined || rows.length === 0) {
+    fields.createEl('dt', { text: labelOf(list) });
+    fields.createEl('dd', { text: '' });
+    return;
+  }
+  const members = subtreeIds(components, templateId);
+  const inputs = components.filter(component => members.has(component.id) && boundPath(component) !== undefined);
+  rows.forEach((row, index) => {
+    const rowValues = isRecord(row) ? row : {};
+    for (const input of inputs) {
+      fields.createEl('dt', { text: `${index + 1}. ${labelOf(input)}` });
+      fields.createEl('dd', { text: formatValue(input, valueAt(rowValues, `/${boundPath(input)!}`)) });
+    }
+  });
+}
+
 /** What was asked and answered, read from the stored call so a reloaded session shows the same card. */
 export function renderAskFormContent(container: HTMLElement, tool: ToolSnapshot): void {
   const decoded = decodeAskFormArgs(tool.input);
@@ -79,11 +106,19 @@ export function renderAskFormContent(container: HTMLElement, tool: ToolSnapshot)
     root.createDiv({ cls: 'claudian-tool-empty', text: t('chat.form.cancelled') });
     return;
   }
+  const { components } = decoded.args;
+  // A List template's components show as its rows, not as entries of their own.
+  const inTemplate = templateMemberIds(components);
   const fields = root.createEl('dl', { cls: 'claudian-session-tool-fields' });
-  for (const component of decoded.args.components) {
+  for (const component of components) {
+    if (inTemplate.has(component.id)) continue;
+    if (component.component === 'List') {
+      renderListRows(fields, components, component, outcome?.values);
+      continue;
+    }
     const path = boundPath(component);
     if (path === undefined) continue;
-    fields.createEl('dt', { text: typeof component.label === 'string' ? component.label : component.id });
+    fields.createEl('dt', { text: labelOf(component) });
     fields.createEl('dd', { text: formatValue(component, outcome ? valueAt(outcome.values, path) : undefined) });
   }
 }
