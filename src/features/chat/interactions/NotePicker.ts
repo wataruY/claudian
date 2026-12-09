@@ -21,9 +21,10 @@ function noteName(value: string): string {
   return isWebUrl(value) ? value : noteBaseName(value);
 }
 
-/** The vault paths whose note name, the basename without ".md", is `name`. */
-function pathsNamed(name: string, files: readonly string[]): string[] {
-  return files.filter(path => noteBaseName(path) === name);
+/** The vault paths typed text names: its full path or its basename, without ".md", in any case, as Obsidian matches a note. */
+function notesNamed(typed: string, files: readonly string[]): string[] {
+  const name = typed.replace(/\.md$/i, '').toLowerCase();
+  return files.filter(path => path.replace(/\.md$/i, '').toLowerCase() === name || noteBaseName(path).toLowerCase() === name);
 }
 
 /**
@@ -41,19 +42,19 @@ function noteKind(allowUrls: boolean, files: readonly string[], vaultKnown: bool
     },
     // Names and links hold spaces and commas, so only Enter and Tab add them.
     commitKeys: [],
-    // A typed name that is exactly one note's basename stands for that note's path, as a pick would give it.
-    normalize(raw) {
-      const typed = raw.trim();
-      const named = typed === '' ? [] : pathsNamed(typed, files);
-      return named.length === 1 ? named[0] : typed;
+    normalize: raw => raw.trim(),
+    // Only typed text on Enter names a note: a suggestion or an initial value is held as given, so it is never rewritten here.
+    resolveTyped(text) {
+      const named = notesNamed(text, files);
+      // Two notes share the name, so no one is picked; the person types the path.
+      if (named.length > 1) return { refuse: t('chat.form.notes.ambiguous', { name: text }) };
+      return named.length === 1 ? named[0] : text;
     },
     key: value => value,
     refusal(value, item) {
       if (isWebUrl(value)) return allowUrls ? undefined : t('chat.form.notes.urlNotAllowed');
       if (!isVaultPath(value)) return t('chat.form.notes.invalid');
       if (item?.inVault) return undefined;
-      // Two notes share the name, so no one is picked; the person types the path.
-      if (pathsNamed(value, files).length > 1) return t('chat.form.notes.ambiguous', { name: value });
       return t('chat.form.notes.notInVault');
     },
     createLabel: value => (allowUrls && isWebUrl(value) ? `+ ${t('chat.form.notes.addUrl', { url: value })}` : undefined),

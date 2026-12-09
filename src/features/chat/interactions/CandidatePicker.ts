@@ -40,8 +40,13 @@ export interface CandidateKind {
   readonly messages: CandidateMessages;
   /** Keys that add the typed text besides Enter and Tab; any other key is typed as usual. */
   readonly commitKeys: readonly string[];
-  /** The canonical form of typed or picked text, before it is checked. */
+  /** The canonical form of typed or picked text, before it is checked. Suggestions and initial values get it too. */
   normalize(raw: string): string;
+  /**
+   * What typed text names when Enter or Tab adds it: the entry, or a refusal to show. Picks and suggestions
+   * never pass through it. Without it, typed text is the entry as normalized.
+   */
+  resolveTyped?(text: string): string | { readonly refuse: string };
   /** Two values with the same key are the same entry. */
   key(value: string): string;
   /** Why a normalized entry cannot be added, or undefined; `item` is the entry the vault or a suggestion gives it. */
@@ -151,15 +156,22 @@ export class CandidatePicker {
     this.#noteEl.setText(message);
   }
 
-  /** Adds the entry typed or picked; false (with a note saying why) when it cannot be added. */
-  #add(raw: string): boolean {
-    const typed = this.#config.kind.normalize(raw);
-    const item = this.#known.get(this.#config.kind.key(typed));
-    const refused = this.#config.kind.refusal(typed, item);
+  /** Adds what typed text names; false (with a note saying why) when it cannot be added. */
+  #addTyped(text: string): boolean {
+    const { kind } = this.#config;
+    const typed = kind.normalize(text);
+    const resolved = kind.resolveTyped?.(typed) ?? typed;
+    return typeof resolved === 'string' ? this.#add(resolved) : this.#refuse(resolved.refuse);
+  }
+
+  /** Adds an entry already normalized, as a pick or a suggestion gives it; false (with a note saying why) when it cannot be added. */
+  #add(value: string): boolean {
+    const item = this.#known.get(this.#config.kind.key(value));
+    const refused = this.#config.kind.refusal(value, item);
     if (refused !== undefined) return this.#refuse(refused);
-    if (!this.#has(typed)) {
+    if (!this.#has(value)) {
       if (this.#maxReached()) return this.#refuse(this.#config.kind.messages.max(this.#config.max ?? 0));
-      this.#selected.push(item?.value ?? typed);
+      this.#selected.push(item?.value ?? value);
       this.#config.onChange([...this.#selected]);
     }
     this.inputEl.value = '';
@@ -192,7 +204,7 @@ export class CandidatePicker {
     const text = this.inputEl.value;
     if (this.#config.kind.commitKeys.includes(event.key)) {
       event.preventDefault();
-      if (text.trim() !== '') this.#add(text);
+      if (text.trim() !== '') this.#addTyped(text);
       return;
     }
     switch (event.key) {
@@ -211,7 +223,7 @@ export class CandidatePicker {
         if (event.key === 'Tab' && !row) return;
         event.preventDefault();
         if (row) this.#pick(row);
-        else if (text.trim() !== '') this.#add(text);
+        else if (text.trim() !== '') this.#addTyped(text);
         return;
       }
       case 'Backspace':
