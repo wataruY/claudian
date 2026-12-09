@@ -263,7 +263,8 @@
       },
       "suggestion": {
         "label": "代理建議",
-        "use": "使用"
+        "use": "使用",
+        "badge": "建議"
       },
       "list": {
         "add": "新增一行",

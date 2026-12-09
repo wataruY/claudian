@@ -141,6 +141,17 @@ describe('claudian_ask_user_form decoding', () => {
     it('rejects a description that is not a string', () => {
       expect(errorOf(picker([{ label: 'A', value: 'a', description: { path: '/x' } }]))).toMatch(/description.*string/i);
     });
+
+    it('accepts suggested on an option, with or without a description', () => {
+      expect(decode(picker([{ label: 'A', value: 'a', suggested: true, description: 'Why' }, { label: 'B', value: 'b', suggested: false }])).ok).toBe(true);
+    });
+
+    it.each([
+      ['a suggested that is not a boolean', { label: 'A', value: 'a', suggested: 'yes' }, /suggested/],
+      ['a recommended key, which is not an option key', { label: 'A', value: 'a', recommended: true }, /recommended/],
+    ])('rejects %s', (_label, option, pattern) => {
+      expect(errorOf(picker([option]))).toMatch(pattern);
+    });
   });
 
   describe('TagPicker', () => {

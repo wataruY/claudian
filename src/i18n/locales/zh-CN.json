@@ -263,7 +263,8 @@
       },
       "suggestion": {
         "label": "智能体建议",
-        "use": "使用"
+        "use": "使用",
+        "badge": "建议"
       },
       "list": {
         "add": "添加一行",

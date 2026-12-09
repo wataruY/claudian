@@ -732,3 +732,60 @@ describe('A2UI form suggestions', () => {
     await expect(result).resolves.toEqual({ status: 'submitted', values: { guests: [{ name: '' }, { name: 'Bo' }] } });
   });
 });
+
+describe('A2UI form suggested options', () => {
+  const OPTIONS = [{ label: 'Staging', value: 'staging', suggested: true }, { label: 'Prod', value: 'prod' }];
+  const picker = (extra: Record<string, unknown> = {}, options: unknown[] = OPTIONS): SessionToolAskFormArgs => ({
+    title: 'Env',
+    components: [
+      { id: 'root', component: 'Column', children: ['env'] },
+      { id: 'env', component: 'ChoicePicker', label: 'Environment', value: { path: '/env' }, options, ...extra },
+    ],
+  });
+
+  it('marks a suggested option in a list with a badge and leaves it unchecked', async () => {
+    const { parent, result, region } = open(picker());
+
+    expect(within(region).getByRole('radio', { name: 'Staging Suggested' })).toHaveProperty('checked', false);
+    expect(within(region).getByRole('radio', { name: 'Prod' })).toHaveProperty('checked', false);
+    expect(within(region).getAllByText('Suggested')).toHaveLength(1);
+    expect(await axe(parent)).toHaveNoViolations();
+
+    fireEvent.click(within(region).getByRole('radio', { name: 'Staging Suggested' }));
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { env: ['staging'] } });
+  });
+
+  it('marks a suggested card, keeping its reason, and leaves it unchecked', () => {
+    const { region } = open(picker({}, [
+      { label: 'Staging', value: 'staging', description: 'Safe default', suggested: true },
+      { label: 'Prod', value: 'prod', description: 'Live traffic' },
+    ]));
+
+    expect(within(region).getByRole('radio', { name: 'Staging Suggested' })).toHaveProperty('checked', false);
+    expect(within(region).getByText('Safe default')).toBeTruthy();
+    expect(within(region).getAllByText('Suggested')).toHaveLength(1);
+  });
+
+  it('marks a suggested chip and leaves it unpressed', () => {
+    const { region } = open(picker({ variant: 'multipleSelection', displayStyle: 'chips' }));
+
+    expect(within(region).getByRole('button', { name: 'Staging Suggested' }).getAttribute('aria-pressed')).toBe('false');
+    expect(within(region).getByRole('button', { name: 'Prod' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('marks a suggested option inside each List row and leaves it unchecked there', () => {
+    const { region } = open({
+      title: 'Env',
+      components: [
+        { id: 'root', component: 'Column', children: { componentId: 'row', path: '/envs' } },
+        { id: 'row', component: 'ChoicePicker', label: 'Environment', value: { path: 'env' }, options: OPTIONS },
+      ],
+      data: { envs: [{ env: [] }, { env: [] }] },
+    });
+
+    const radios = within(region).getAllByRole('radio', { name: 'Staging Suggested' });
+    expect(radios).toHaveLength(2);
+    expect(radios.every(radio => (radio as HTMLInputElement).checked === false)).toBe(true);
+  });
+});

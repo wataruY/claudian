@@ -263,7 +263,8 @@
       },
       "suggestion": {
         "label": "Vom Agenten vorgeschlagen",
-        "use": "Übernehmen"
+        "use": "Übernehmen",
+        "badge": "Vorschlag"
       },
       "list": {
         "add": "Zeile hinzufügen",

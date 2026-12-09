@@ -98,6 +98,23 @@ const TextFieldWithSuggestionsApi: ComponentApi = {
     }).strict(),
 } as ComponentApi;
 
+// Options were open to any key before, so a misspelt flag was dropped without a word. Strict makes it
+// an error the model can fix; `suggested` marks a proposal, which shows a badge and is never checked on its own.
+const ChoicePickerWithSuggestionsApi: ComponentApi = {
+  name: 'ChoicePicker',
+  schema: ChoicePickerApi.schema
+    .extend({
+      options: choiceShape.options.element
+        .extend({
+          description: optionShape.value.describe('Markdown shown under the label on a card; for a suggestion, why you suggest it.').optional(),
+          suggested: flag.describe('Marks an option you suggest: it shows a Suggested badge and starts unchecked.').optional(),
+        })
+        .strict()
+        .array()
+        .describe('The list of available options to choose from.'),
+    }).strict(),
+} as ComponentApi;
+
 export const LIST_MAX_ROWS = 50;
 
 // A List repeats its template once per item of the array at `path`. `children` keeps the basic
@@ -128,7 +145,7 @@ export function getAskFormCatalog(): Catalog<ComponentApi> {
     '0.9',
     [
       TextApi, ColumnApi, RowApi, CardApi, ExplainedApi, DividerApi, ListComponentApi,
-      TextFieldWithSuggestionsApi, CheckBoxApi, ChoicePickerApi, TagPickerApi, SliderApi, DateTimeInputApi,
+      TextFieldWithSuggestionsApi, CheckBoxApi, ChoicePickerWithSuggestionsApi, TagPickerApi, SliderApi, DateTimeInputApi,
     ],
     [
       RequiredImplementation, RegexImplementation, LengthImplementation, NumericImplementation,

@@ -263,7 +263,8 @@
       },
       "suggestion": {
         "label": "에이전트 제안",
-        "use": "사용"
+        "use": "사용",
+        "badge": "제안"
       },
       "list": {
         "add": "행 추가",

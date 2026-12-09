@@ -209,9 +209,6 @@ export function unsupportedProblems(components: readonly CheckedComponent[]): st
       if (earlier) problems.push(`${label}: its path "${rowsPath}" overlaps the rows of List "${earlier.name}" at "${earlier.path}"; each List needs its own path.`);
     }
     for (const problem of tagPickerProblems(component)) problems.push(`${label}: ${problem}`);
-    for (const option of nonStringDescriptions(component)) {
-      problems.push(`${label}: option ${JSON.stringify(option)} has a "description" that is not a string; it must be a Markdown string.`);
-    }
     for (const pattern of unsafeRegexPatterns(component.checks)) {
       problems.push(`${label}: the regex check pattern ${JSON.stringify(pattern)} is invalid or unsafe (no backreferences or nested repetition).`);
     }
@@ -234,15 +231,6 @@ function tagPickerProblems(component: Readonly<Record<string, unknown>>): string
     seen.add(tagKey(tag));
     return [];
   });
-}
-
-/** The values of the ChoicePicker options whose `description` is present but not a string. */
-function nonStringDescriptions(component: Readonly<Record<string, unknown>>): string[] {
-  if (component.component !== 'ChoicePicker' || !Array.isArray(component.options)) return [];
-  return (component.options as unknown[])
-    .flatMap(candidate => (typeof candidate === 'object' && candidate !== null ? [candidate as Record<string, unknown>] : []))
-    .filter(option => option.description !== undefined && typeof option.description !== 'string')
-    .map(option => String(option.value));
 }
 
 /** Every `regex` call pattern within `value`, at any depth, that web_core could never evaluate. */

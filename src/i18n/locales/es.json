@@ -263,7 +263,8 @@
       },
       "suggestion": {
         "label": "Sugerido por el agente",
-        "use": "Usar"
+        "use": "Usar",
+        "badge": "Sugerido"
       },
       "list": {
         "add": "Añadir fila",

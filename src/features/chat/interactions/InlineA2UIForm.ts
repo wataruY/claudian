@@ -52,6 +52,13 @@ function write(props: AskFormProps, value: unknown): void {
   (props.setValue as ((next: unknown) => void) | undefined)?.(value);
 }
 
+/** The badge that marks a suggested option. The space before it is a text node, which keeps the label and badge apart in the accessible name. */
+function appendSuggestedBadge(parentEl: HTMLElement, option: { suggested?: unknown }): void {
+  if (option.suggested !== true) return;
+  parentEl.append(' ');
+  parentEl.createSpan({ cls: 'claudian-a2ui-suggested-badge', text: t('chat.form.suggestion.badge') });
+}
+
 /**
  * What one part of the form owns: its binders, the fields that can block submit and its tag
  * pickers. Each List row is a child scope, so removing a row drops its fields and binders with it.
@@ -386,7 +393,7 @@ export class InlineA2UIForm {
 
   #renderChoicePicker(scope: FormScope, parentEl: HTMLElement, binder: Binder, componentId: string): void {
     const { variant, displayStyle } = binder.snapshot;
-    const options = (binder.snapshot.options as readonly { label: unknown; value: string; description?: unknown }[] | undefined) ?? [];
+    const options = (binder.snapshot.options as readonly { label: unknown; value: string; description?: unknown; suggested?: unknown }[] | undefined) ?? [];
     const multiple = variant === 'multipleSelection';
     const cards = options.some(option => typeof option.description === 'string');
     const chips = displayStyle === 'chips' && !cards;
@@ -406,12 +413,14 @@ export class InlineA2UIForm {
     for (const option of options) {
       if (chips) {
         const el = optionsEl.createEl('button', { cls: 'claudian-a2ui-chip', text: asString(option.label), attr: { type: 'button' } });
+        appendSuggestedBadge(el, option);
         controls.push({ value: option.value, el });
         el.addEventListener('click', () => choose(option.value, !asStrings(binder.snapshot.value).includes(option.value) || !multiple));
       } else if (cards) {
         const cardEl = optionsEl.createEl('label', { cls: 'claudian-a2ui-option-card' });
         const el = cardEl.createEl('input', { attr: { type: multiple ? 'checkbox' : 'radio', name: id, value: option.value } });
         const titleEl = cardEl.createSpan({ cls: 'claudian-a2ui-option-title', text: asString(option.label), attr: { id: `${id}-${controls.length}` } });
+        appendSuggestedBadge(titleEl, option);
         el.setAttribute('aria-labelledby', titleEl.id);
         if (typeof option.description === 'string' && option.description !== '') {
           const descriptionEl = cardEl.createDiv({ cls: 'claudian-a2ui-option-description', attr: { id: `${titleEl.id}-description` } });
@@ -424,6 +433,7 @@ export class InlineA2UIForm {
         const labelEl = optionsEl.createEl('label', { cls: 'claudian-a2ui-check' });
         const el = labelEl.createEl('input', { attr: { type: multiple ? 'checkbox' : 'radio', name: id, value: option.value } });
         labelEl.createSpan({ text: asString(option.label) });
+        appendSuggestedBadge(labelEl, option);
         controls.push({ value: option.value, el });
         el.addEventListener('change', () => choose(option.value, el.checked));
       }

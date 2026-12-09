@@ -480,6 +480,12 @@ button.claudian-a2ui-suggestion-use {
   grid-row: 1;
 }
 
+.claudian-a2ui-suggested-badge {
+  color: var(--interactive-accent);
+  font-size: calc(11 * var(--claudian-font-px));
+  white-space: nowrap;
+}
+
 .claudian-a2ui-slider {
   display: flex;
   align-items: center;

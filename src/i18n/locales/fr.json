@@ -263,7 +263,8 @@
       },
       "suggestion": {
         "label": "Suggéré par l'agent",
-        "use": "Utiliser"
+        "use": "Utiliser",
+        "badge": "Suggéré"
       },
       "list": {
         "add": "Ajouter une ligne",
