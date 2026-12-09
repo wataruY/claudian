@@ -21,15 +21,15 @@ function noteName(value: string): string {
   return isWebUrl(value) ? value : noteBaseName(value);
 }
 
-/**
- * Vault paths, plus http(s) links when `allowUrls`. A path must be one the vault holds, so a suggested
- * path that is missing cannot be added; a link is any URL the user types.
- */
 /** The vault paths whose note name, the basename without ".md", is `name`. */
 function pathsNamed(name: string, files: readonly string[]): string[] {
   return files.filter(path => noteBaseName(path) === name);
 }
 
+/**
+ * Vault paths, plus http(s) links when `allowUrls`. A path must be one the vault holds, so a suggested
+ * path that is missing cannot be added; a link is any URL the user types.
+ */
 function noteKind(allowUrls: boolean, files: readonly string[], vaultKnown: boolean): CandidateKind {
   return {
     messages: {
