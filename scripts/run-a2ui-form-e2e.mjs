@@ -328,6 +328,22 @@ function checks(page) {
       assert.deepEqual(result, { status: 'submitted', values: { sources: ['notes/Huge.md', 'notes/Design A.md'] } });
       return result;
     },
+    async 'enter takes a typed note name after the list closed on blur'() {
+      await ask({ title: 'Closed', components: [{ id: 'root', component: 'NotePicker', label: 'Sources', value: { path: '/sources' }, folder: 'notes/', suggestions: [] }] });
+      await page.eval(`__e2e.focusView(); document.querySelector('.claudian-a2ui-tags input').focus()`);
+      await page.typeKeys('Design A');
+      await page.eval(`document.querySelector('.claudian-a2ui-tags input').blur()`);
+      await page.eval(`document.querySelector('.claudian-a2ui-tags input').focus()`);
+      assert.equal(await page.eval(`return document.querySelector('.claudian-a2ui-tags input').getAttribute('aria-expanded')`), 'false', 'the list is closed');
+      await page.press('Enter');
+      assert.equal(await page.eval(`return document.querySelectorAll('.claudian-a2ui-tag').length`), 1, 'Enter adds the note the name stands for');
+      assert.equal(await page.eval(`return document.querySelector('.claudian-a2ui-note-missing') === null`), true, 'the badge is not marked missing');
+      await page.click('.claudian-a2ui-form-button.mod-cta');
+      await page.until('__e2e.result', 'submit result');
+      const result = await page.eval('return __e2e.result');
+      assert.deepEqual(result, { status: 'submitted', values: { sources: ['notes/Design A.md'] } });
+      return result;
+    },
     async 'escape closes the tag list first, then cancels the form'() {
       await ask({ title: 'Escape', components: [{ id: 'root', component: 'TagPicker', value: { path: '/tags' } }] });
       await page.eval(`__e2e.focusView(); document.querySelector('.claudian-a2ui-tags input').focus()`);
