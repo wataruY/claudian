@@ -487,6 +487,18 @@ describe('claudian_ask_user_form List', () => {
       .toMatch(/"\/type", shared by every row; bind a path relative to the row/);
   });
 
+  it('rejects a data row at a List path that is not an object, at any depth of the path', () => {
+    const error = errorOf({ ...listOf(), data: { atoms: ['x', { type: 'ok' }, 5] } });
+    expect(error).toContain('"/atoms/0" is not an object');
+    expect(error).toContain('"/atoms/2" is not an object');
+    expect(error).not.toContain('"/atoms/1"');
+    const nested = withComponents([
+      { id: 'root', component: 'List', children: { componentId: 'row', path: '/memo/atoms' } },
+      ROW,
+    ]);
+    expect(errorOf({ ...nested, data: { memo: { atoms: [null] } } })).toContain('"/memo/atoms/0" is not an object');
+  });
+
   it('lets a Column hold a List and a fixed Column hold template-free rows', () => {
     const result = decode(withComponents([
       { id: 'root', component: 'Column', children: ['intro', 'atoms'] },

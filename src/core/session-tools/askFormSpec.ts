@@ -6,7 +6,7 @@
  * `AskFormSurface.ts`). Errors are model-facing so the model can correct the form and retry.
  */
 import { getAskFormCatalog, LIST_MAX_ROWS } from './askFormCatalog';
-import { childIds, isRecord, LIST_COMPONENT, listTemplateId, subtreeIds } from './askFormLists';
+import { childIds, isRecord, LIST_COMPONENT, listTemplateId, subtreeIds, valueAt } from './askFormLists';
 import { type CheckedComponent, componentPropertyProblems, createAskFormSurface, unsupportedProblems } from './AskFormSurface';
 
 export type AskFormComponent = { readonly id: string; readonly component: string } & Readonly<Record<string, unknown>>;
@@ -53,6 +53,7 @@ export function decodeAskFormArgs(record: Record<string, unknown>): AskFormDecod
     ...componentPropertyProblems(checked),
     ...unsupportedProblems(checked),
     ...(data === undefined || isRecord(data) ? [] : ['"data" must be an object of initial values.']),
+    ...(isRecord(data) ? listDataProblems(components, data) : []),
   ];
   if (problems.length > 0) return fail(formatProblems(problems));
 
@@ -253,6 +254,21 @@ function listProblems(entries: readonly Entry[]): string[] {
     }
   }
   return problems;
+}
+
+/** Every row that the data holds at a List's path must be an object: a row that is a string or a number cannot take the template's answers. */
+function listDataProblems(components: readonly unknown[], data: Record<string, unknown>): string[] {
+  return components.flatMap((item, index) => {
+    if (!isRecord(item) || item.component !== LIST_COMPONENT || listTemplateId(item) === undefined) return [];
+    const { path } = item.children as { path?: unknown };
+    if (typeof path !== 'string' || !path.startsWith('/') || path === '/') return [];
+    const rows = valueAt(data, path);
+    if (!Array.isArray(rows)) return [];
+    const where = describe({ index, item });
+    return rows.flatMap((row: unknown, position: number) => (
+      isRecord(row) ? [] : [`${where} reads its rows from "${path}", but "${path}/${position}" is not an object; every row must be an object of field values, such as {"type": "Decision"}.`]
+    ));
+  });
 }
 
 /** What a List template's member may not be: another List, a repeating template, or an input bound to the data root. */

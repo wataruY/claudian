@@ -49,3 +49,13 @@ export function templateMemberIds(components: readonly Readonly<Record<string, u
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+/** The value a JSON Pointer such as "/user/name" addresses, or undefined when any step is missing. */
+export function valueAt(values: Readonly<Record<string, unknown>>, pointer: string): unknown {
+  let current: unknown = values;
+  for (const step of pointer.split('/').slice(1)) {
+    if (typeof current !== 'object' || current === null) return undefined;
+    current = (current as Record<string, unknown>)[step.replace(/~1/g, '/').replace(/~0/g, '~')];
+  }
+  return current;
+}

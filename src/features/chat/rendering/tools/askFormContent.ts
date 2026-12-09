@@ -1,4 +1,4 @@
-import { isRecord, listTemplateId, subtreeIds, templateMemberIds } from '@/core/session-tools/askFormLists';
+import { isRecord, listTemplateId, subtreeIds, templateMemberIds, valueAt } from '@/core/session-tools/askFormLists';
 import { type AskFormComponent, decodeAskFormArgs } from '@/core/session-tools/askFormSpec';
 import type { ToolCallInfo } from '@/core/types';
 import { renderLinesExpanded } from '@/features/chat/rendering/tools/toolContentPrimitives';
@@ -35,16 +35,6 @@ export function getAskFormSummary(input: Record<string, unknown>): string {
     if (typeof text === 'string' && text.trim()) return text;
   }
   return '';
-}
-
-/** The value a JSON Pointer such as "/user/name" addresses, or undefined when any step is missing. */
-function valueAt(values: Readonly<Record<string, unknown>>, pointer: string): unknown {
-  let current: unknown = values;
-  for (const step of pointer.split('/').slice(1)) {
-    if (typeof current !== 'object' || current === null) return undefined;
-    current = (current as Record<string, unknown>)[step.replace(/~1/g, '/').replace(/~0/g, '~')];
-  }
-  return current;
 }
 
 /** The pointer an input component writes its answer to; undefined for layout and display components. */
