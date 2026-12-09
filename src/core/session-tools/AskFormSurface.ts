@@ -51,30 +51,29 @@ export class AskFormSurface {
   }
 }
 
+/** A component to check, named as messages name it: its id, or `components[i]` when it has none. */
+export interface CheckedComponent {
+  readonly name: string;
+  readonly component: Readonly<Record<string, unknown>>;
+}
+
 /**
- * web_core's property check for each component that has a string id and a catalog type, one
- * problem per component. It is web_core's own `PayloadValidator`, the call `MessageProcessor` makes
- * per component, so no schema is restated here. Child references and ids are checked by the
- * structural pass in `askFormSpec.ts`.
+ * web_core's property check, one problem per component, through its own `PayloadValidator`, the
+ * call `MessageProcessor` makes per component, so no schema is restated here. The caller passes only
+ * components whose type the catalog knows. Child references and ids are checked by the structural
+ * pass in `askFormSpec.ts`.
  */
-export function componentPropertyProblems(components: readonly unknown[]): string[] {
+export function componentPropertyProblems(components: readonly CheckedComponent[]): string[] {
   const validator = new PayloadValidator(getAskFormCatalog(), STRICT_VALIDATION);
   const problems: string[] = [];
-  for (const component of components) {
-    if (!isCheckable(component)) continue;
+  for (const { name, component } of components) {
     try {
-      validator.validateComponent(component, undefined, {});
+      validator.validateComponent({ ...component, id: name }, undefined, {});
     } catch (error) {
       problems.push(explain(error));
     }
   }
   return problems;
-}
-
-function isCheckable(component: unknown): component is Record<string, unknown> {
-  if (typeof component !== 'object' || component === null) return false;
-  const { id, component: type } = component as Record<string, unknown>;
-  return typeof id === 'string' && id !== '' && typeof type === 'string' && getAskFormCatalog().components.has(type);
 }
 
 /** Validates the form against the supported catalog and builds its surface; errors are model-facing. */
@@ -87,8 +86,6 @@ export function createAskFormSurface(args: SessionToolAskFormArgs): AskFormSurfa
       { version: 'v0.9', updateComponents: { surfaceId: SURFACE_ID, components: args.components as never } },
       ...(args.data ? [{ version: 'v0.9' as const, updateDataModel: { surfaceId: SURFACE_ID, path: '/', value: args.data } }] : []),
     ]);
-    const unsupported = unsupportedUse(args);
-    if (unsupported) throw new Error(unsupported);
     const surface = processor.getSurface(SURFACE_ID)!;
     seedInputs(surface, args);
     return { ok: true, form: new AskFormSurface(processor, surface) };
@@ -99,7 +96,7 @@ export function createAskFormSurface(args: SessionToolAskFormArgs): AskFormSurfa
 }
 
 /** What an input component holds before the user touches it; undefined for components that are not inputs. */
-function emptyValue(component: AskFormComponent): unknown {
+function emptyValue(component: Readonly<Record<string, unknown>>): unknown {
   switch (component.component) {
     case 'TextField':
     case 'DateTimeInput': return '';
@@ -111,75 +108,75 @@ function emptyValue(component: AskFormComponent): unknown {
   }
 }
 
-type AskFormComponent = SessionToolAskFormArgs['components'][number];
-
-function bindingPath(component: AskFormComponent): string | undefined {
+function bindingPath(component: Readonly<Record<string, unknown>>): string | undefined {
   const { value } = component;
   return typeof value === 'object' && value !== null && 'path' in value && typeof value.path === 'string'
     ? value.path : undefined;
 }
 
-/** Rules web_core accepts but this renderer cannot honour. */
-function unsupportedUse(args: SessionToolAskFormArgs): string | undefined {
-  for (const component of args.components) {
-    const label = `Component "${component.id}" (${component.component})`;
+/** Rules web_core accepts but this renderer cannot honour, every instance of each. */
+export function unsupportedProblems(components: readonly CheckedComponent[]): string[] {
+  return components.flatMap(({ name, component }) => {
+    const label = `Component "${name}" (${String(component.component)})`;
+    const problems: string[] = [];
     if (component.validationRegexp !== undefined) {
-      return `${label}: validationRegexp is not supported; use "checks" with the regex function.`;
+      problems.push(`${label}: validationRegexp is not supported; use "checks" with the regex function.`);
     }
     if (emptyValue(component) !== undefined) {
       const path = bindingPath(component);
       if (path === undefined || path === '/') {
-        return `${label}: "value" must be a binding like {"path": "/key"} below the root, so the answer reaches the data model.`;
+        problems.push(`${label}: "value" must be a binding like {"path": "/key"} below the root, so the answer reaches the data model.`);
       }
     }
-    const badTag = tagPickerProblem(component);
-    if (badTag) return `${label}: ${badTag}`;
-    const undescribed = nonStringDescription(component);
-    if (undescribed !== undefined) {
-      return `${label}: option ${JSON.stringify(undescribed)} has a "description" that is not a string; it must be a Markdown string.`;
+    for (const problem of tagPickerProblems(component)) problems.push(`${label}: ${problem}`);
+    for (const option of nonStringDescriptions(component)) {
+      problems.push(`${label}: option ${JSON.stringify(option)} has a "description" that is not a string; it must be a Markdown string.`);
     }
-    const pattern = unsafeRegexPattern(component.checks);
-    if (pattern !== undefined) {
-      return `${label}: the regex check pattern ${JSON.stringify(pattern)} is invalid or unsafe (no backreferences or nested repetition).`;
+    for (const pattern of unsafeRegexPatterns(component.checks)) {
+      problems.push(`${label}: the regex check pattern ${JSON.stringify(pattern)} is invalid or unsafe (no backreferences or nested repetition).`);
     }
-  }
-  return undefined;
+    return problems;
+  });
 }
 
 /** What is wrong with a TagPicker's suggestions: a value that cannot be a tag, or one listed twice. */
-function tagPickerProblem(component: AskFormComponent): string | undefined {
-  if (component.component !== 'TagPicker' || !Array.isArray(component.suggestions)) return undefined;
+function tagPickerProblems(component: Readonly<Record<string, unknown>>): string[] {
+  if (component.component !== 'TagPicker' || !Array.isArray(component.suggestions)) return [];
   const seen = new Set<string>();
-  for (const suggestion of component.suggestions as readonly { value?: unknown }[]) {
-    const tag = normalizeTag(String(suggestion.value));
+  return component.suggestions.flatMap((suggestion: unknown) => {
+    if (typeof suggestion !== 'object' || suggestion === null) return [];
+    const { value } = suggestion as { value?: unknown };
+    const tag = normalizeTag(String(value));
     if (!isValidTag(tag)) {
-      return `suggestion ${JSON.stringify(suggestion.value)} is not a valid Obsidian tag (letters, digits, _ - / only, not all digits).`;
+      return [`suggestion ${JSON.stringify(value)} is not a valid Obsidian tag (letters, digits, _ - / only, not all digits).`];
     }
-    if (seen.has(tagKey(tag))) return `suggestion "${tag}" is listed twice; tags compare case-insensitively.`;
+    if (seen.has(tagKey(tag))) return [`suggestion "${tag}" is listed twice; tags compare case-insensitively.`];
     seen.add(tagKey(tag));
-  }
-  return undefined;
+    return [];
+  });
 }
 
-/** The value of the first ChoicePicker option whose `description` is present but not a string. */
-function nonStringDescription(component: AskFormComponent): string | undefined {
-  if (component.component !== 'ChoicePicker' || !Array.isArray(component.options)) return undefined;
-  const option = (component.options as readonly Record<string, unknown>[])
-    .find(candidate => candidate.description !== undefined && typeof candidate.description !== 'string');
-  return option === undefined ? undefined : String(option.value);
+/** The values of the ChoicePicker options whose `description` is present but not a string. */
+function nonStringDescriptions(component: Readonly<Record<string, unknown>>): string[] {
+  if (component.component !== 'ChoicePicker' || !Array.isArray(component.options)) return [];
+  return (component.options as unknown[])
+    .flatMap(candidate => (typeof candidate === 'object' && candidate !== null ? [candidate as Record<string, unknown>] : []))
+    .filter(option => option.description !== undefined && typeof option.description !== 'string')
+    .map(option => String(option.value));
 }
 
-/** The first `regex` call pattern within `value` that web_core could never evaluate, found at any depth. */
-function unsafeRegexPattern(value: unknown): string | undefined {
-  if (Array.isArray(value)) return value.map(unsafeRegexPattern).find(found => found !== undefined);
-  if (typeof value !== 'object' || value === null) return undefined;
+/** Every `regex` call pattern within `value`, at any depth, that web_core could never evaluate. */
+function unsafeRegexPatterns(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(unsafeRegexPatterns);
+  if (typeof value !== 'object' || value === null) return [];
   const record = value as Record<string, unknown>;
   const { args } = record;
+  const found: string[] = [];
   if (record.call === 'regex' && typeof args === 'object' && args !== null) {
     const { pattern } = args as { pattern?: unknown };
-    if (typeof pattern === 'string' && !isSafeRegex(pattern)) return pattern;
+    if (typeof pattern === 'string' && !isSafeRegex(pattern)) found.push(pattern);
   }
-  return Object.values(record).map(unsafeRegexPattern).find(found => found !== undefined);
+  return [...found, ...Object.values(record).flatMap(unsafeRegexPatterns)];
 }
 
 /** Gives every input bound to an absolute path a value so the result holds each key even when the user leaves it alone. */

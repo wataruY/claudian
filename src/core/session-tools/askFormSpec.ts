@@ -6,7 +6,7 @@
  * `AskFormSurface.ts`). Errors are model-facing so the model can correct the form and retry.
  */
 import { getAskFormCatalog } from './askFormCatalog';
-import { componentPropertyProblems, createAskFormSurface } from './AskFormSurface';
+import { type CheckedComponent, componentPropertyProblems, createAskFormSurface, unsupportedProblems } from './AskFormSurface';
 
 export type AskFormComponent = { readonly id: string; readonly component: string } & Readonly<Record<string, unknown>>;
 
@@ -45,12 +45,15 @@ export function decodeAskFormArgs(record: Record<string, unknown>): AskFormDecod
     return fail(`"components" may hold at most ${ASK_FORM_MAX_COMPONENTS} components.`);
   }
   const components = withOptionValues(rawComponents);
-  const problems = [...structuralProblems(components), ...componentPropertyProblems(components)];
-  if (problems.length > 0) return fail(formatProblems(problems, components.some(item => isRecord(item) && isUnknownType(item))));
   const data = record.data ?? undefined;
-  if (data !== undefined && (typeof data !== 'object' || data === null || Array.isArray(data))) {
-    return fail('"data" must be an object of initial values.');
-  }
+  const checked = checkedComponents(components);
+  const problems = [
+    ...structuralProblems(components),
+    ...componentPropertyProblems(checked),
+    ...unsupportedProblems(checked),
+    ...(data === undefined || isRecord(data) ? [] : ['"data" must be an object of initial values.']),
+  ];
+  if (problems.length > 0) return fail(formatProblems(problems));
 
   const args: SessionToolAskFormArgs = {
     ...(title !== undefined ? { title } : {}),
@@ -76,6 +79,13 @@ function withOptionValues(components: readonly unknown[]): unknown[] {
   });
 }
 
+/** The components whose type the catalog knows: the ones web_core can check and the renderer can use. */
+function checkedComponents(components: readonly unknown[]): CheckedComponent[] {
+  return components.flatMap((item, index) => (
+    isRecord(item) && isKnownType(item) ? [{ name: checkName({ index, item }), component: item }] : []
+  ));
+}
+
 interface Entry {
   readonly index: number;
   readonly item: Record<string, unknown>;
@@ -88,6 +98,7 @@ const STRUCTURAL_CHECKS: readonly StructuralCheck[] = [
   missingTypeKeys,
   unknownTypes,
   missingIds,
+  optionsWithoutValue,
   duplicateIds,
   undefinedChildren,
   sharedChildren,
@@ -105,7 +116,7 @@ function structuralProblems(components: readonly unknown[]): string[] {
   return problems;
 }
 
-/** web_core reports a missing type as "without a type", which agents read as a `type` key and retry with the wrong field; this names the key and the components it may hold. */
+/** Agents often write `type` where the key is `component`, so this names the key instead of web_core's "without a type". */
 function missingTypeKeys(entries: readonly Entry[]): string[] {
   return entries
     .filter(({ item }) => typeof item.component !== 'string')
@@ -117,15 +128,28 @@ function missingTypeKeys(entries: readonly Entry[]): string[] {
 }
 
 function unknownTypes(entries: readonly Entry[]): string[] {
+  const supported = [...getAskFormCatalog().components.keys()].join(', ');
   return entries
-    .filter(({ item }) => isUnknownType(item))
-    .map(entry => `${describe(entry)} has an unknown component "${String(entry.item.component)}".`);
+    .filter(({ item }) => typeof item.component === 'string' && !isKnownType(item))
+    .map(entry => `${describe(entry)} has an unknown component "${String(entry.item.component)}". Supported components: ${supported}.`);
 }
 
 function missingIds(entries: readonly Entry[]): string[] {
   return entries
     .filter(({ item }) => idOf(item) === undefined)
     .map(entry => `${describe(entry)} has no string "id"; every component needs its own unique "id".`);
+}
+
+/** `value` is filled from `label` only for a string label; web_core's message for the other case never mentions `value`. */
+function optionsWithoutValue(entries: readonly Entry[]): string[] {
+  return entries.flatMap(entry => {
+    if (entry.item.component !== 'ChoicePicker' || !Array.isArray(entry.item.options)) return [];
+    return entry.item.options.flatMap((option: unknown, index: number) => (
+      isRecord(option) && option.value === undefined && typeof option.label !== 'string'
+        ? [`${describe(entry)} option ${index} has no "value", and "value" takes the "label" only when the label is a string; set "value" to a string.`]
+        : []
+    ));
+  });
 }
 
 function duplicateIds(entries: readonly Entry[]): string[] {
@@ -159,7 +183,7 @@ function sharedChildren(entries: readonly Entry[]): string[] {
         parents.set(child, entry);
         continue;
       }
-      problems.push(`Component "${child}" is placed by both ${name(first)} and ${name(entry)}; each component has one parent. Place it in one container only (an Explained already shows its child).`);
+      problems.push(`Component "${child}" is placed by both "${checkName(first)}" and "${checkName(entry)}"; each component has one parent. Place it in one container only (an Explained already shows its child).`);
     }
   }
   return problems;
@@ -171,33 +195,28 @@ function missingRoot(entries: readonly Entry[]): string[] {
     : ['no component has id "root"; exactly one component must be the root.'];
 }
 
-/** Numbered problems under a leading count; the supported components are named once, after them. */
-function formatProblems(problems: readonly string[], unknownType: boolean): string {
+function formatProblems(problems: readonly string[]): string {
   const noun = problems.length === 1 ? 'problem' : 'problems';
   const lines = problems.map((problem, index) => `${index + 1}. ${problem}`);
-  const supported = unknownType ? [`Supported components: ${[...getAskFormCatalog().components.keys()].join(', ')}.`] : [];
-  return [`${problems.length} ${noun} in "components":`, ...lines, ...supported].join('\n');
+  return [`${problems.length} ${noun} in the form:`, ...lines].join('\n');
 }
 
-/** Names a component by its position, with its id or its type when it has one. */
 function describe({ index, item }: Entry): string {
   const id = idOf(item);
   if (id !== undefined) return `components[${index}] (id "${id}")`;
   return typeof item.component === 'string' ? `components[${index}] (${item.component})` : `components[${index}]`;
 }
 
-/** How a container refers to a component: by its id, or by its position when it has none. */
-function name({ index, item }: Entry): string {
-  const id = idOf(item);
-  return id === undefined ? `components[${index}]` : `"${id}"`;
+function checkName({ index, item }: Entry): string {
+  return idOf(item) ?? `components[${index}]`;
 }
 
 function idOf(item: Record<string, unknown>): string | undefined {
   return typeof item.id === 'string' && item.id !== '' ? item.id : undefined;
 }
 
-function isUnknownType(item: Record<string, unknown>): boolean {
-  return typeof item.component === 'string' && !getAskFormCatalog().components.has(item.component);
+function isKnownType(item: Record<string, unknown>): boolean {
+  return typeof item.component === 'string' && getAskFormCatalog().components.has(item.component);
 }
 
 /** The ids a container places: `child`, a `children` list, or a template's `componentId`. */

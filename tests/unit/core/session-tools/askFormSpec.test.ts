@@ -337,7 +337,7 @@ describe('claudian_ask_user_form structural problems and option values', () => {
 
   it('reports the three shared children of retrial-form-0 in one message, without the option values', () => {
     const error = structuralError(form0);
-    expect(error).toMatch(/^3 problems in "components":/);
+    expect(error).toMatch(/^3 problems in the form:/);
     for (const id of ['theme', 'what', 'atoms']) {
       expect(error).toContain(`Component "${id}" is placed by both "root" and`);
     }
@@ -346,16 +346,47 @@ describe('claudian_ask_user_form structural problems and option values', () => {
 
   it('reports the missing id, the shared children and the stray path keys of retrial-form-1 in one message', () => {
     const error = structuralError(form1);
-    expect(error).toMatch(/^10 problems in "components":/);
+    expect(error).toMatch(/^11 problems in the form:/);
     expect(error).toContain('components[2] (id "themeBox") refers to child \'theme\'');
     expect(error).toContain('components[3] (TextField) has no string "id"');
     expect(error).toContain('components[0] (id "root") refers to child \'theme\', which no component defines.');
     for (const id of ['theme', 'what', 'atoms']) {
       expect(error).toContain(`Component "${id}" is placed by both "root" and`);
     }
-    for (const [type, id] of [['TextField', 'what'], ['CheckBox', 'draftOk'], ['TextField', 'atomsOther'], ['CheckBox', 'noGrounding']]) {
+    for (const [type, id] of [['TextField', 'components\\[3\\]'], ['TextField', 'what'], ['CheckBox', 'draftOk'], ['TextField', 'atomsOther'], ['CheckBox', 'noGrounding']]) {
       expect(error).toMatch(new RegExp(`component '${type}' \\(${id}\\): [^\\n]*'path'`));
     }
+  });
+
+  it('decodes retrial-form-1 once every problem in its first message is fixed', () => {
+    const fixed = structuredClone(form1) as { components: Record<string, unknown>[] };
+    const root = fixed.components.find(item => item.id === 'root')!;
+    root.children = (root.children as string[]).filter(id => !['theme', 'what', 'atoms'].includes(id));
+    fixed.components.find(item => item.id === undefined)!.id = 'theme';
+    for (const item of fixed.components) delete item.path;
+    expect(decodeAskFormArgs(fixed).ok).toBe(true);
+  });
+
+  it('reports unsupported literal values together with a missing id', () => {
+    const error = structuralError({
+      components: [
+        { id: 'root', component: 'Column', children: ['a', 'b'] },
+        { id: 'a', component: 'TextField', label: 'A', value: 'hello' },
+        { id: 'b', component: 'Slider', label: 'B', min: 0, max: 5, value: 3 },
+        { component: 'CheckBox', label: 'C', value: { path: '/c' } },
+      ],
+    });
+    expect(error).toMatch(/^3 problems in the form:/);
+    expect(error).toContain('Component "a" (TextField): "value" must be a binding');
+    expect(error).toContain('Component "b" (Slider): "value" must be a binding');
+    expect(error).toContain('components[3] (CheckBox) has no string "id"');
+  });
+
+  it('says a label-only option takes its value from the label only when the label is a string', () => {
+    const error = structuralError({
+      components: [{ id: 'root', component: 'ChoicePicker', label: 'Pick', value: { path: '/pick' }, options: [{ label: 5 }] }],
+    });
+    expect(error).toMatch(/components\[0\] \(id "root"\) option 0 has no "value", and "value" takes the "label" only when the label is a string/);
   });
 
   it('reports the property errors of every component together, not only the first one', () => {
@@ -366,12 +397,12 @@ describe('claudian_ask_user_form structural problems and option values', () => {
         { id: 'b', component: 'CheckBox', label: 'B', value: { path: '/b' }, path: '/b' },
       ],
     });
-    expect(error).toMatch(/^2 problems in "components":/);
+    expect(error).toMatch(/^2 problems in the form:/);
     expect(error).toMatch(/'TextField' \(a\): [^\n]*'path'/);
     expect(error).toMatch(/'CheckBox' \(b\): [^\n]*'path'/);
   });
 
-  it('reports every structural problem of a form at once, with the supported components named once', () => {
+  it('reports every structural problem of a form at once, listing the supported components with each unknown type', () => {
     const error = structuralError({
       components: [
         { id: 'top', component: 'Column', children: ['a', 'ghost'] },
@@ -385,7 +416,7 @@ describe('claudian_ask_user_form structural problems and option values', () => {
         'a string',
       ],
     });
-    expect(error).toMatch(/^9 problems in "components":/);
+    expect(error).toMatch(/^9 problems in the form:/);
     const planted = [
       'components[8] must be an object.',
       'no component has id "root"',
@@ -398,6 +429,6 @@ describe('claudian_ask_user_form structural problems and option values', () => {
       'Component "a" is placed by both "top" and "holder"',
     ];
     for (const problem of planted) expect(error).toContain(problem);
-    expect(error.match(/Supported components:/g)).toHaveLength(1);
+    expect(error.match(/Supported components:/g)).toHaveLength(2);
   });
 });
