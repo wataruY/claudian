@@ -250,6 +250,7 @@
       "detachedNote": "此請求已逾時。你的回答將作為新訊息傳送。",
       "askFailed": "無法傳送問題：{error}",
       "awaitingNote": "提交會把你的回答以新訊息傳送。",
+      "requested": "向代理提問",
       "ask": {
         "label": "詢問代理",
         "placeholder": "詢問某個建議，或補上表單漏掉的內容",

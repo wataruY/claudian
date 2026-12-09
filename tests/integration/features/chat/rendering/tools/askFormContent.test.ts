@@ -49,4 +49,35 @@ describe('askFormContent', () => {
     expect(card.querySelector('dt')).toBeNull();
     expect(card.textContent).toContain('Cancelled');
   });
+  it('shows a request outcome with the question the user asked and the answers so far', () => {
+    const card = cardFor(JSON.stringify({ status: 'request', formId: 'form:1', request: 'Why this type?', values: { when: '2026-12-09', atoms: [] } }));
+
+    expect([...card.querySelectorAll('dt')].map(term => term.textContent)).toEqual(['Asked the agent', 'Recorded on', 'Atoms']);
+    expect([...card.querySelectorAll('dd')].map(detail => detail.textContent)).toEqual(['Why this type?', '2026-12-09', '']);
+  });
+
+  describe('a continuation call', () => {
+    const continuation = { formId: 'form:1', update: [{ id: 'name', suggestions: [{ value: 'orca' }] }], reply: 'Added one suggestion.' };
+
+    it('shows its reply and the answers it returned, keyed by their names, with no raw JSON', () => {
+      const card = cardFor(JSON.stringify({ status: 'submitted', values: { name: 'orca', env: ['prod', 'staging'], ok: true, atoms: [{ type: ['decision'] }] } }), continuation);
+
+      expect([...card.querySelectorAll('dt')].map(term => term.textContent)).toEqual(['Agent reply', 'name', 'env', 'ok', '1. type']);
+      expect([...card.querySelectorAll('dd')].map(detail => detail.textContent)).toEqual(['Added one suggestion.', 'orca', 'prod, staging', '✓', 'decision']);
+      expect(card.textContent).not.toContain('{"');
+    });
+
+    it('shows the cancelled notice when the form was cancelled', () => {
+      const card = cardFor(JSON.stringify({ status: 'cancelled' }), continuation);
+
+      expect(card.textContent).toContain('Cancelled');
+      expect(card.querySelector('dd')).toBeNull();
+    });
+
+    it('shows only the reply while the continuation has no result yet', () => {
+      const card = cardFor(undefined, continuation);
+
+      expect([...card.querySelectorAll('dd')].map(detail => detail.textContent)).toEqual(['Added one suggestion.']);
+    });
+  });
 });

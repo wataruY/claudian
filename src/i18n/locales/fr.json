@@ -250,6 +250,7 @@
       "detachedNote": "Cette demande a expiré. Votre réponse sera envoyée dans un nouveau message.",
       "askFailed": "Impossible d'envoyer la question : {error}",
       "awaitingNote": "Envoyer transmet votre réponse dans un nouveau message.",
+      "requested": "Question à l'agent",
       "ask": {
         "label": "Demander à l'agent",
         "placeholder": "Posez une question sur une suggestion ou ajoutez ce qui manque",

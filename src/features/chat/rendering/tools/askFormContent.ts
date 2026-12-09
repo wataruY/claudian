@@ -1,5 +1,5 @@
 import { isRecord, LIST_COMPONENT, listTemplateId, subtreeIds, templateMemberIds, valueAt } from '@/core/session-tools/askFormLists';
-import { type AskFormComponent, decodeAskFormArgs } from '@/core/session-tools/askFormSpec';
+import { type AskFormComponent, decodeAskFormCall } from '@/core/session-tools/askFormSpec';
 import { isWebUrl, notePathWithoutMd } from '@/core/session-tools/obsidianNote';
 import type { ToolCallInfo } from '@/core/types';
 import { renderLinesExpanded } from '@/features/chat/rendering/tools/toolContentPrimitives';
@@ -9,18 +9,19 @@ type ToolSnapshot = Pick<ToolCallInfo, 'input' | 'result'> & Partial<Pick<ToolCa
 
 type FormOutcome =
   | { readonly status: 'cancelled' }
-  | { readonly status: 'submitted'; readonly values: Readonly<Record<string, unknown>> };
+  | { readonly status: 'submitted'; readonly values: Readonly<Record<string, unknown>> }
+  | { readonly status: 'request'; readonly request: string; readonly values: Readonly<Record<string, unknown>> };
 
 function parseOutcome(tool: ToolSnapshot): FormOutcome | null {
   if (tool.status === 'error' || tool.status === 'blocked' || !tool.result) return null;
   try {
     const result: unknown = JSON.parse(tool.result);
     if (typeof result !== 'object' || result === null) return null;
-    const { status, values } = result as { status?: unknown; values?: unknown };
+    const { status, values, request } = result as { status?: unknown; values?: unknown; request?: unknown };
     if (status === 'cancelled') return { status };
-    if (status === 'submitted' && typeof values === 'object' && values !== null && !Array.isArray(values)) {
-      return { status, values: values as Record<string, unknown> };
-    }
+    if (typeof values !== 'object' || values === null || Array.isArray(values)) return null;
+    if (status === 'submitted') return { status, values: values as Record<string, unknown> };
+    if (status === 'request' && typeof request === 'string') return { status, request, values: values as Record<string, unknown> };
   } catch {
     // Unparseable results fall back to the raw text.
   }
@@ -89,7 +90,7 @@ function renderListRows(fields: HTMLElement, components: readonly AskFormCompone
 
 /** What was asked and answered, read from the stored call so a reloaded session shows the same card. */
 export function renderAskFormContent(container: HTMLElement, tool: ToolSnapshot): void {
-  const decoded = decodeAskFormArgs(tool.input);
+  const decoded = decodeAskFormCall(tool.input);
   const outcome = parseOutcome(tool);
   const root = container.createDiv({ cls: 'claudian-session-tool' });
   if (!decoded.ok || (tool.result && !outcome)) {
@@ -100,10 +101,15 @@ export function renderAskFormContent(container: HTMLElement, tool: ToolSnapshot)
     root.createDiv({ cls: 'claudian-tool-empty', text: t('chat.form.cancelled') });
     return;
   }
-  const { components } = decoded.args;
+  if ('formId' in decoded.call) {
+    renderContinuation(root, decoded.call.input, outcome);
+    return;
+  }
+  const { components } = decoded.call;
   // A List template's components show as its rows, not as entries of their own.
   const inTemplate = templateMemberIds(components);
   const fields = root.createEl('dl', { cls: 'claudian-session-tool-fields' });
+  if (outcome?.status === 'request') appendRequest(fields, outcome.request);
   for (const component of components) {
     if (inTemplate.has(component.id)) continue;
     if (component.component === LIST_COMPONENT) {
@@ -115,4 +121,45 @@ export function renderAskFormContent(container: HTMLElement, tool: ToolSnapshot)
     fields.createEl('dt', { text: labelOf(component) });
     fields.createEl('dd', { text: formatValue(component, outcome ? valueAt(outcome.values, path) : undefined) });
   }
+}
+
+function appendRequest(fields: HTMLElement, request: string): void {
+  fields.createEl('dt', { text: t('chat.form.requested') });
+  fields.createEl('dd', { text: request });
+}
+
+/**
+ * A continuation names its form by formId and carries no components, so nothing labels its answers:
+ * each key is its label, and the reply that came with the update shows first.
+ */
+function renderContinuation(root: HTMLElement, input: Readonly<Record<string, unknown>>, outcome: FormOutcome | null): void {
+  const fields = root.createEl('dl', { cls: 'claudian-session-tool-fields' });
+  if (typeof input.reply === 'string' && input.reply !== '') {
+    fields.createEl('dt', { text: t('chat.form.reply.label') });
+    fields.createEl('dd', { text: input.reply });
+  }
+  if (outcome?.status === 'request') appendRequest(fields, outcome.request);
+  if (outcome?.status === 'submitted' || outcome?.status === 'request') {
+    for (const [key, value] of Object.entries(outcome.values)) appendAnswer(fields, key, value);
+  }
+}
+
+/** A List's rows read as "1. type" pairs; every other value is shown as plain text. */
+function appendAnswer(fields: HTMLElement, label: string, value: unknown): void {
+  if (Array.isArray(value) && value.some(isRecord)) {
+    value.forEach((row: unknown, index: number) => {
+      if (!isRecord(row)) return;
+      for (const [key, inner] of Object.entries(row)) appendAnswer(fields, `${index + 1}. ${key}`, inner);
+    });
+    return;
+  }
+  fields.createEl('dt', { text: label });
+  fields.createEl('dd', { text: answerText(value) });
+}
+
+function answerText(value: unknown): string {
+  if (value === true) return '✓';
+  if (value === false) return '✗';
+  if (typeof value === 'string' || typeof value === 'number') return String(value);
+  return Array.isArray(value) ? value.map(answerText).join(', ') : '';
 }

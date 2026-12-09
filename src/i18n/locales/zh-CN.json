@@ -250,6 +250,7 @@
       "detachedNote": "此请求已超时。你的回答将作为新消息发送。",
       "askFailed": "无法发送问题：{error}",
       "awaitingNote": "提交会把你的回答作为新消息发送。",
+      "requested": "向智能体提问",
       "ask": {
         "label": "询问智能体",
         "placeholder": "询问某条建议，或补充表单遗漏的内容",

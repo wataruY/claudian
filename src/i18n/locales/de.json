@@ -250,6 +250,7 @@
       "detachedNote": "Diese Anfrage ist abgelaufen. Deine Antwort wird als neue Nachricht gesendet.",
       "askFailed": "Die Frage konnte nicht gesendet werden: {error}",
       "awaitingNote": "Mit Senden geht deine Antwort als neue Nachricht raus.",
+      "requested": "Frage an den Agenten",
       "ask": {
         "label": "Den Agenten fragen",
         "placeholder": "Zu einem Vorschlag fragen oder ergänzen, was im Formular fehlt",

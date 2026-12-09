@@ -250,6 +250,7 @@
       "detachedNote": "Esta solicitud caducó. Tu respuesta se enviará como un mensaje nuevo.",
       "askFailed": "No se pudo enviar la pregunta: {error}",
       "awaitingNote": "Enviar manda tu respuesta como un mensaje nuevo.",
+      "requested": "Pregunta al agente",
       "ask": {
         "label": "Pregunta al agente",
         "placeholder": "Pregunta por una sugerencia o añade lo que falta en el formulario",
