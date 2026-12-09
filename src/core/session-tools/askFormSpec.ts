@@ -7,7 +7,7 @@
  */
 import { getAskFormCatalog, LIST_MAX_ROWS } from './askFormCatalog';
 import { childIds, isRecord, LIST_COMPONENT, listTemplateId, subtreeIds, valueAt } from './askFormLists';
-import { type CheckedComponent, componentPropertyProblems, createAskFormSurface, notePickerDataProblems, unsupportedProblems } from './AskFormSurface';
+import { type CheckedComponent, componentPropertyProblems, createAskFormSurface, heldValues, notePickerDataProblems, numberFieldDataProblems, unsupportedProblems } from './AskFormSurface';
 
 export type AskFormComponent = { readonly id: string; readonly component: string } & Readonly<Record<string, unknown>>;
 
@@ -55,6 +55,7 @@ export function decodeAskFormArgs(record: Record<string, unknown>): AskFormDecod
     ...(data === undefined || isRecord(data) ? [] : ['"data" must be an object of initial values.']),
     ...(isRecord(data) ? listDataProblems(components, data) : []),
     ...(isRecord(data) ? notePickerDataProblems(checked, data) : []),
+    ...(isRecord(data) ? numberFieldDataProblems(heldValues(checked, data)) : []),
   ];
   if (problems.length > 0) return fail(formatProblems(problems));
 

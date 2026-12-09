@@ -210,7 +210,7 @@ export function unsupportedProblems(components: readonly CheckedComponent[]): st
       const earlier = lists.slice(0, lists.findIndex(list => list.name === name)).find(list => overlaps(list.path, rowsPath));
       if (earlier) problems.push(`${label}: its path "${rowsPath}" overlaps the rows of List "${earlier.name}" at "${earlier.path}"; each List needs its own path.`);
     }
-    for (const problem of [...tagPickerProblems(component), ...notePickerProblems(component)]) problems.push(`${label}: ${problem}`);
+    for (const problem of [...tagPickerProblems(component), ...notePickerProblems(component), ...numberSuggestionProblems(component)]) problems.push(`${label}: ${problem}`);
     for (const pattern of unsafeRegexPatterns(component.checks)) {
       problems.push(`${label}: the regex check pattern ${JSON.stringify(pattern)} is invalid or unsafe (no backreferences or nested repetition).`);
     }
@@ -299,6 +299,82 @@ export function notePickerDataProblems(components: readonly CheckedComponent[], 
       return refusal === undefined ? [] : [`Component "${name}" (NotePicker): initial value ${noteRefusalReason(refusal, value, prefix)}`];
     });
   });
+}
+
+/**
+ * What an `<input type=number>` keeps: a value in the HTML floating-point grammar (an optional
+ * minus, digits with an optional fraction or a leading-point fraction, an optional exponent), or the
+ * empty value. Anything else, such as "5." or " 5", is dropped, so the field shows it empty.
+ */
+const NUMBER_INPUT_PATTERN = /^-?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$/;
+
+export function isNumberInputValue(value: unknown): boolean {
+  if (typeof value === 'number') return Number.isFinite(value);
+  return typeof value === 'string' && (value === '' || NUMBER_INPUT_PATTERN.test(value));
+}
+
+function isNumberField(component: Readonly<Record<string, unknown>>): boolean {
+  return component.component === 'TextField' && component.variant === 'number';
+}
+
+const NUMBER_FIELD_RULE = 'A TextField with "variant": "number" shows only numbers such as "12", "-3.5" or "1e3"';
+
+/** A suggestion Use writes into a number field that the input would drop, so the field shows it empty while submit returns it. */
+function numberSuggestionProblems(component: Readonly<Record<string, unknown>>): string[] {
+  if (!isNumberField(component) || !Array.isArray(component.suggestions)) return [];
+  return component.suggestions.flatMap((suggestion: unknown) => {
+    const value = isRecord(suggestion) ? suggestion.value : undefined;
+    return typeof value === 'string' && !isNumberInputValue(value)
+      ? [`suggestion ${JSON.stringify(value)} is not a number. ${NUMBER_FIELD_RULE}, so Use would leave the field empty while submit returns the suggestion.`]
+      : [];
+  });
+}
+
+/** An input's initial value in the data, and where it sits: `where` is empty for a root binding, or names the List row it is in. */
+export interface HeldValue {
+  readonly name: string;
+  readonly component: Readonly<Record<string, unknown>>;
+  readonly where: string;
+  readonly value: unknown;
+}
+
+/**
+ * Every input's initial value in `data`: a component bound at an absolute path once, and each List
+ * template input once per data row, read at its path relative to that row. Template members are
+ * never read at the root, where their relative bindings name nothing.
+ */
+export function heldValues(components: readonly CheckedComponent[], data: Readonly<Record<string, unknown>>): HeldValue[] {
+  const all = components.map(({ component }) => component);
+  const templated = templateMemberIds(all);
+  const root = components.flatMap(({ name, component }): HeldValue[] => {
+    if (typeof component.id === 'string' && templated.has(component.id)) return [];
+    const path = bindingPath(component);
+    return path?.startsWith('/') ? [{ name, component, where: '', value: valueAt(data, path) }] : [];
+  });
+  const rows = components.flatMap(({ component: list }): HeldValue[] => {
+    const templateId = listTemplateId(list);
+    const rowsPath = listRowsPath(list);
+    const rowData = rowsPath === undefined ? undefined : valueAt(data, rowsPath);
+    if (templateId === undefined || rowsPath === undefined || !Array.isArray(rowData)) return [];
+    const memberIds = subtreeIds(all, templateId);
+    const members = components.filter(({ component }) => typeof component.id === 'string' && memberIds.has(component.id));
+    return rowData.flatMap((row: unknown, position: number) => (isRecord(row) ? members.flatMap(({ name, component }) => {
+      const relative = bindingPath(component);
+      return relative === undefined || relative === '' || relative.startsWith('/')
+        ? []
+        : [{ name, component, where: ` at "${rowsPath}/${position}"`, value: valueAt(row, `/${relative}`) }];
+    }) : []));
+  });
+  return [...root, ...rows];
+}
+
+/** A number field's initial value that the input would drop. A value the data does not hold is not checked. */
+export function numberFieldDataProblems(held: readonly HeldValue[]): string[] {
+  return held.flatMap(({ name, component, where, value }) => (
+    isNumberField(component) && value !== undefined && !isNumberInputValue(value)
+      ? [`Component "${name}" (TextField)${where}: initial value ${JSON.stringify(value)} is not a number. ${NUMBER_FIELD_RULE}, so the field would show it empty while submit still returns it.`]
+      : []
+  ));
 }
 
 /** Every `regex` call pattern within `value`, at any depth, that web_core could never evaluate. */
