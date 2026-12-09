@@ -1,18 +1,16 @@
 import { tagKey } from '@/core/session-tools/obsidianTag';
 
-/** A tag the picker can offer: from the vault, from the agent's suggestions, or both. */
-export interface TagCandidate {
+/** The fields ranking reads; a candidate from the vault, from the suggestions, or both. */
+export interface RankedCandidate {
   readonly value: string;
-  /** Notes using it in the vault; 0 for a tag the vault does not have. */
+  /** Notes using it in the vault; 0 for an entry the vault does not hold. */
   readonly count: number;
-  /** Why the agent suggests it; present only for suggested tags. */
-  readonly reason?: string;
   readonly suggested: boolean;
   readonly recommended: boolean;
 }
 
-export interface TagMatch {
-  readonly candidate: TagCandidate;
+export interface CandidateMatch<T extends RankedCandidate> {
+  readonly candidate: T;
   /** Indexes into `candidate.value` of the characters the query matched. */
   readonly positions: readonly number[];
   readonly score: number;
@@ -36,17 +34,25 @@ export function fuzzyMatch(query: string, value: string): { score: number; posit
     positions.push(at);
     from = at + 1;
   }
-  // Shorter tags first among equal matches.
+  // Shorter values first among equal matches.
   return { score: score - value.length * 0.05, positions };
 }
 
-/** The candidates that match `query`, best first: suggestions, recommended ones and well-used tags rank higher. */
-export function rankTags(query: string, candidates: readonly TagCandidate[], limit: number): TagMatch[] {
-  const matches: TagMatch[] = [];
+/**
+ * The candidates that match `query`, best first: suggestions, recommended ones and well-used entries
+ * rank higher. `key` decides when the query is the candidate itself, which ranks it first.
+ */
+export function rankCandidates<T extends RankedCandidate>(
+  query: string,
+  candidates: readonly T[],
+  limit: number,
+  key: (value: string) => string,
+): CandidateMatch<T>[] {
+  const matches: CandidateMatch<T>[] = [];
   for (const candidate of candidates) {
     const found = fuzzyMatch(query, candidate.value);
     if (!found) continue;
-    const exact = tagKey(candidate.value) === tagKey(query) ? 100 : 0;
+    const exact = key(candidate.value) === key(query) ? 100 : 0;
     const boost = exact + (candidate.recommended ? 2 : 0) + (candidate.suggested ? 1 : 0) + Math.log2(candidate.count + 1) / 2;
     matches.push({ candidate, positions: found.positions, score: found.score + boost });
   }
