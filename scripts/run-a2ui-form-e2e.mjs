@@ -89,6 +89,16 @@ class Page {
     throw new Error(`Timed out waiting for ${what}`);
   }
   async type(text) { await this.send('Input.insertText', { text }); await delay(80); }
+  /** Types each character as a key press, so the page's keydown listeners see every key, a space included. */
+  async typeKeys(text) {
+    for (const key of text) {
+      const code = key === ' ' ? 'Space' : `Key${key.toUpperCase()}`;
+      const windowsVirtualKeyCode = key.toUpperCase().charCodeAt(0);
+      await this.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, text: key, windowsVirtualKeyCode });
+      await this.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode });
+    }
+    await delay(80);
+  }
   async press(key) {
     const codes = { Enter: 13, Backspace: 8, ArrowDown: 40, ArrowUp: 38, Escape: 27, Tab: 9 };
     for (const type of ['keyDown', 'keyUp']) {
@@ -277,11 +287,12 @@ function checks(page) {
       assert.deepEqual(result, { status: 'submitted', values: { env: ['staging'] } });
       return result;
     },
-    async 'note picker completes in its folder, takes a suggestion, refuses a missing one and submits both'() {
+    async 'note picker completes in its folder, takes a typed name with a space, refuses a missing one and submits both'() {
       await ask({ title: 'Notes', components: [{ id: 'root', component: 'NotePicker', label: 'Sources', value: { path: '/sources' }, folder: 'notes/', suggestions: [
         { value: 'notes/Design A.md', description: 'The design under review', recommended: true }, { value: 'notes/Gone.md', description: 'Deleted' }] }] });
       await page.eval(`__e2e.focusView(); document.querySelector('.claudian-a2ui-tags input').focus()`);
       const listed = () => page.eval(`return [...document.querySelectorAll('.claudian-a2ui-tags [role=option]')].map(o => o.textContent.replace(/\\s+/g, ' ').trim())`);
+      const badgeCount = () => page.eval(`return document.querySelectorAll('.claudian-a2ui-tag').length`);
       await page.type('red');
       assert.deepEqual(await listed(), [], 'the folder limit hides images/red.png');
       for (let i = 0; i < 3; i++) await page.press('Backspace');
@@ -294,10 +305,22 @@ function checks(page) {
       await page.press('Escape');
       assert.equal(await expanded(), 'false', 'Escape closes the note list first');
       assert.equal(await page.eval(`return !!document.querySelector('.claudian-a2ui-form')`), true);
-      await page.click('.claudian-a2ui-tag-suggestion', 0);
-      assert.equal(await page.eval(`return document.querySelector('.claudian-a2ui-tag-suggestion').getAttribute('aria-checked')`), 'true');
+      // Real key presses: the space must reach the input and the name must complete to the note.
+      for (let i = 0; i < 2; i++) await page.press('Backspace');
+      await page.typeKeys('Design A');
+      assert.equal(await page.eval(`return document.querySelector('.claudian-a2ui-tags input').value`), 'Design A', 'the space is typed');
+      assert.match((await listed())[0], /Design A/);
+      await page.press('Enter');
+      assert.equal(await badgeCount(), 2, 'Enter adds the typed note');
+      assert.equal(await page.eval(`return document.querySelector('.claudian-a2ui-tag-suggestion').getAttribute('aria-checked')`), 'true', 'the suggestion for it shows as chosen');
+      // A suggestion the vault lacks is not offered, and Enter on its name only says so.
+      await page.typeKeys('Gone');
+      assert.deepEqual(await listed(), [], 'the missing suggestion is not listed');
+      await page.press('Enter');
+      assert.equal(await badgeCount(), 2, 'Enter on the missing name adds nothing');
+      for (let i = 0; i < 4; i++) await page.press('Backspace');
       await page.click('.claudian-a2ui-tag-suggestion', 1);
-      assert.equal(await page.eval(`return document.querySelectorAll('.claudian-a2ui-tag').length`), 2, 'the missing suggestion is not added');
+      assert.equal(await badgeCount(), 2, 'the missing suggestion is not added');
       await page.screenshot('notes');
       await page.click('.claudian-a2ui-form-button.mod-cta');
       await page.until('__e2e.result', 'submit result');
