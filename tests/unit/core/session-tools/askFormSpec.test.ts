@@ -508,6 +508,49 @@ describe('claudian_ask_user_form List', () => {
     ]))).toContain('"value" must be a binding like {"path": "/key"} below the root');
   });
 
+  describe('paths that overlap a List', () => {
+    const withInput = (listPath: string, inputPath: string) => withComponents([
+      { id: 'root', component: 'Column', children: ['atoms', 'note'] },
+      { id: 'atoms', component: 'List', children: { componentId: 'row', path: listPath } },
+      { id: 'row', component: 'TextField', label: 'Type', value: { path: 'type' } },
+      { id: 'note', component: 'TextField', label: 'Note', value: { path: inputPath } },
+    ]);
+
+    it('rejects an input outside the template that writes the List path, a row under it, or an object above it', () => {
+      expect(errorOf(withInput('/atoms', '/atoms'))).toContain('"value" binds "/atoms", which overlaps the rows of List "atoms" at "/atoms"');
+      expect(errorOf(withInput('/atoms', '/atoms/0/type'))).toContain('"value" binds "/atoms/0/type", which overlaps the rows of List "atoms"');
+      expect(errorOf(withInput('/memo/atoms', '/memo'))).toContain('"value" binds "/memo", which overlaps the rows of List "atoms" at "/memo/atoms"');
+    });
+
+    it('rejects two Lists whose paths overlap', () => {
+      const error = errorOf(withComponents([
+        { id: 'root', component: 'Column', children: ['atoms', 'more'] },
+        { id: 'atoms', component: 'List', children: { componentId: 'row', path: '/atoms' } },
+        { id: 'more', component: 'List', children: { componentId: 'cell', path: '/atoms' } },
+        { id: 'row', component: 'TextField', label: 'Type', value: { path: 'type' } },
+        { id: 'cell', component: 'TextField', label: 'Tag', value: { path: 'name' } },
+      ]));
+      expect(error).toContain('its path "/atoms" overlaps the rows of List "atoms" at "/atoms"; each List needs its own path.');
+    });
+
+    it('lets a check read the path of a List, which only writes its rows', () => {
+      expect(decode(withComponents([
+        { id: 'root', component: 'Column', children: ['atoms', 'note'] },
+        { id: 'atoms', component: 'List', children: { componentId: 'row', path: '/atoms' } },
+        { id: 'row', component: 'TextField', label: 'Type', value: { path: 'type' } },
+        {
+          id: 'note', component: 'TextField', label: 'Note', value: { path: '/note' },
+          checks: [{ condition: { call: 'length', args: { value: { path: '/atoms' }, min: 1 } }, message: 'Add an Atom first' }],
+        },
+      ])).ok).toBe(true);
+    });
+  });
+
+  it('reports a template input whose value is a literal rather than a binding to its row', () => {
+    expect(errorOf(listOf({}, [{ id: 'row', component: 'TextField', label: 'Type', value: 'x' }])))
+      .toContain('"value" must be a binding like {"path": "name"}, relative to its List row.');
+  });
+
   it('lets a Column hold a List and a fixed Column hold template-free rows', () => {
     const result = decode(withComponents([
       { id: 'root', component: 'Column', children: ['intro', 'atoms'] },

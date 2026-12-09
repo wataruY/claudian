@@ -166,9 +166,26 @@ function bindingPath(component: Readonly<Record<string, unknown>>): string | und
     ? value.path : undefined;
 }
 
+/** The absolute path a template List writes its rows to; undefined for anything else, which the structural pass reports. */
+function listRowsPath(component: Readonly<Record<string, unknown>>): string | undefined {
+  if (listTemplateId(component) === undefined) return undefined;
+  const { path } = component.children as { path?: unknown };
+  return typeof path === 'string' && path.startsWith('/') && path !== '/' ? path : undefined;
+}
+
+/** Two paths overlap when they are equal or one holds the other, so writing either one rewrites the other. */
+function overlaps(a: string, b: string): boolean {
+  return a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+}
+
 /** Rules web_core accepts but this renderer cannot honour, every instance of each. */
 export function unsupportedProblems(components: readonly CheckedComponent[]): string[] {
   const inTemplate = templateMemberIds(components.map(({ component }) => component));
+  const isTemplateMember = (component: Readonly<Record<string, unknown>>) => typeof component.id === 'string' && inTemplate.has(component.id);
+  const lists = components.flatMap(({ name, component }) => {
+    const path = listRowsPath(component);
+    return path !== undefined && !isTemplateMember(component) ? [{ name, path }] : [];
+  });
   return components.flatMap(({ name, component }) => {
     const label = `Component "${name}" (${String(component.component)})`;
     const problems: string[] = [];
@@ -177,11 +194,19 @@ export function unsupportedProblems(components: readonly CheckedComponent[]): st
     }
     if (emptyValue(component) !== undefined) {
       const path = bindingPath(component);
-      if (typeof component.id === 'string' && inTemplate.has(component.id)) {
+      if (isTemplateMember(component)) {
         if (path === undefined || path === '') problems.push(`${label}: "value" must be a binding like {"path": "name"}, relative to its List row.`);
       } else if (path === undefined || path === '' || path === '/') {
         problems.push(`${label}: "value" must be a binding like {"path": "/key"} below the root, so the answer reaches the data model.`);
+      } else {
+        const list = lists.find(candidate => overlaps(candidate.path, path));
+        if (list) problems.push(`${label}: "value" binds "${path}", which overlaps the rows of List "${list.name}" at "${list.path}"; bind a path outside that List.`);
       }
+    }
+    const rowsPath = listRowsPath(component);
+    if (rowsPath !== undefined && !isTemplateMember(component)) {
+      const earlier = lists.slice(0, lists.findIndex(list => list.name === name)).find(list => overlaps(list.path, rowsPath));
+      if (earlier) problems.push(`${label}: its path "${rowsPath}" overlaps the rows of List "${earlier.name}" at "${earlier.path}"; each List needs its own path.`);
     }
     for (const problem of tagPickerProblems(component)) problems.push(`${label}: ${problem}`);
     for (const option of nonStringDescriptions(component)) {
