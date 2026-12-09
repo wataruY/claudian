@@ -283,20 +283,17 @@ function notePickerProblems(component: Readonly<Record<string, unknown>>): strin
 }
 
 /**
- * A NotePicker's initial value is held as given, so it meets the rules its suggestions meet. Only a
- * binding that starts at the root is checked; rows of a List template are not.
+ * A NotePicker's initial value is held as given, so it meets the rules its suggestions meet. That holds
+ * for a root binding and for each List row's, which is checked at the row.
  */
 export function notePickerDataProblems(components: readonly CheckedComponent[], data: Readonly<Record<string, unknown>>): string[] {
-  return components.flatMap(({ name, component }) => {
-    if (component.component !== 'NotePicker') return [];
-    const path = bindingPath(component);
-    const held = path?.startsWith('/') ? valueAt(data, path) : undefined;
-    if (!Array.isArray(held)) return [];
+  return heldValues(components, data).flatMap(({ name, component, where, value }) => {
+    if (component.component !== 'NotePicker' || !Array.isArray(value)) return [];
     const prefix = folderPrefix(component.folder);
-    return held.flatMap((value: unknown) => {
-      if (typeof value !== 'string') return [];
-      const refusal = noteRefusal(value, component.allowUrls, prefix);
-      return refusal === undefined ? [] : [`Component "${name}" (NotePicker): initial value ${noteRefusalReason(refusal, value, prefix)}`];
+    return value.flatMap((item: unknown) => {
+      if (typeof item !== 'string') return [];
+      const refusal = noteRefusal(item, component.allowUrls, prefix);
+      return refusal === undefined ? [] : [`Component "${name}" (NotePicker)${where}: initial value ${noteRefusalReason(refusal, item, prefix)}`];
     });
   });
 }
