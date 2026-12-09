@@ -25,7 +25,12 @@ function noteName(value: string): string {
  * Vault paths, plus http(s) links when `allowUrls`. A path must be one the vault holds, so a suggested
  * path that is missing cannot be added; a link is any URL the user types.
  */
-function noteKind(allowUrls: boolean, vaultKnown: boolean): CandidateKind {
+/** The vault paths whose note name, the basename without ".md", is `name`. */
+function pathsNamed(name: string, files: readonly string[]): string[] {
+  return files.filter(path => noteBaseName(path) === name);
+}
+
+function noteKind(allowUrls: boolean, files: readonly string[], vaultKnown: boolean): CandidateKind {
   return {
     messages: {
       placeholder: t('chat.form.notes.input'),
@@ -36,12 +41,20 @@ function noteKind(allowUrls: boolean, vaultKnown: boolean): CandidateKind {
     },
     // Names and links hold spaces and commas, so only Enter and Tab add them.
     commitKeys: [],
-    normalize: raw => raw.trim(),
+    // A typed name that is exactly one note's basename stands for that note's path, as a pick would give it.
+    normalize(raw) {
+      const typed = raw.trim();
+      const named = typed === '' ? [] : pathsNamed(typed, files);
+      return named.length === 1 ? named[0] : typed;
+    },
     key: value => value,
     refusal(value, item) {
       if (isWebUrl(value)) return allowUrls ? undefined : t('chat.form.notes.urlNotAllowed');
       if (!isVaultPath(value)) return t('chat.form.notes.invalid');
-      return item?.inVault ? undefined : t('chat.form.notes.notInVault');
+      if (item?.inVault) return undefined;
+      // Two notes share the name, so no one is picked; the person types the path.
+      if (pathsNamed(value, files).length > 1) return t('chat.form.notes.ambiguous', { name: value });
+      return t('chat.form.notes.notInVault');
     },
     createLabel: value => (allowUrls && isWebUrl(value) ? `+ ${t('chat.form.notes.addUrl', { url: value })}` : undefined),
     renderName(el, value, positions) {
@@ -70,7 +83,7 @@ export class NotePicker extends CandidatePicker {
     const files = (config.vaultFiles ?? []).filter(path => path.startsWith(prefix));
     super(parentEl, {
       id: config.id,
-      kind: noteKind(config.allowUrls, config.vaultFiles !== undefined),
+      kind: noteKind(config.allowUrls, files, config.vaultFiles !== undefined),
       suggestions: config.suggestions,
       vault: new Map(files.map((path): [string, number] => [path, 0])),
       max: config.max,

@@ -274,6 +274,7 @@
         "max": "最多 {max} 項。",
         "invalid": "不是庫內路徑：請使用庫內路徑，例如 records/note.md。",
         "notInVault": "只能新增庫中的筆記。",
+        "ambiguous": "有多個筆記名為「{name}」，請輸入筆記的完整路徑。",
         "urlNotAllowed": "此處不能新增連結。",
         "addUrl": "新增連結：{url}",
         "missing": "庫中不存在"

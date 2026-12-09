@@ -274,6 +274,7 @@
         "max": "No máximo {max} itens.",
         "invalid": "Não é um caminho do cofre: use um caminho dentro do cofre, como records/nota.md.",
         "notInVault": "Só é possível adicionar notas do cofre.",
+        "ambiguous": "Há mais de uma nota chamada {name}; digite o caminho completo da nota.",
         "urlNotAllowed": "Links não podem ser adicionados aqui.",
         "addUrl": "Adicionar link {url}",
         "missing": "Não está no cofre"

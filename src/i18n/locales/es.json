@@ -274,6 +274,7 @@
         "max": "Como máximo {max} elementos.",
         "invalid": "No es una ruta del vault: usa una ruta dentro del vault, como records/nota.md.",
         "notInVault": "Solo se pueden añadir notas del vault.",
+        "ambiguous": "Hay más de una nota llamada {name}; escribe la ruta completa de la nota.",
         "urlNotAllowed": "Aquí no se pueden añadir enlaces.",
         "addUrl": "Añadir enlace {url}",
         "missing": "No está en el vault"

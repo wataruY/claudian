@@ -274,6 +274,7 @@
         "max": "Höchstens {max} Einträge.",
         "invalid": "Kein Vault-Pfad: Verwenden Sie einen Pfad im Vault, etwa records/notiz.md.",
         "notInVault": "Nur Notizen aus dem Vault können hinzugefügt werden.",
+        "ambiguous": "Mehr als eine Notiz heißt {name}; gib den vollständigen Pfad der Notiz ein.",
         "urlNotAllowed": "Hier können keine Links hinzugefügt werden.",
         "addUrl": "Link hinzufügen: {url}",
         "missing": "Nicht im Vault"

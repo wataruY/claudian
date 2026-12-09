@@ -274,6 +274,7 @@
         "max": "{max} éléments au maximum.",
         "invalid": "Ce n'est pas un chemin du coffre : utilisez un chemin dans le coffre, comme records/note.md.",
         "notInVault": "Seules les notes du coffre peuvent être ajoutées.",
+        "ambiguous": "Plusieurs notes portent le nom {name} ; saisissez le chemin complet de la note.",
         "urlNotAllowed": "Les liens ne peuvent pas être ajoutés ici.",
         "addUrl": "Ajouter le lien {url}",
         "missing": "Absente du coffre"

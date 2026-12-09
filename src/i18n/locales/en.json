@@ -274,6 +274,7 @@
         "max": "At most {max} entries.",
         "invalid": "Not a vault path: use a path inside the vault, such as records/note.md.",
         "notInVault": "Only notes in the vault can be added.",
+        "ambiguous": "More than one note is named {name}; type the note's full path.",
         "urlNotAllowed": "Links cannot be added here.",
         "addUrl": "Add link {url}",
         "missing": "Not in the vault"
