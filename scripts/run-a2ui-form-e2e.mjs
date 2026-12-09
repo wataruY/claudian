@@ -332,12 +332,12 @@ function checks(page) {
       // The rule in askFormSpec and AskFormSurface is the HTML number grammar; the browser decides what an input keeps.
       const kept = await page.eval(`const input = document.createElement('input'); input.type = 'number'; document.body.append(input);
         const out = { kept: [], dropped: [] };
-        for (const value of ['12', '-3.5', '1e3', '.5', '2E-4', '', 'about 5', '5.', '+5', ' 5', '1,000', 'Infinity']) {
+        for (const value of ['12', '-3.5', '1e3', '.5', '2E-4', '1e308', '', 'about 5', '5.', '+5', ' 5', '1,000', 'Infinity', '1e309']) {
           input.value = value;
           (input.value === value ? out.kept : out.dropped).push(value);
         }
         input.remove(); return out;`);
-      assert.deepEqual(kept, { kept: ['12', '-3.5', '1e3', '.5', '2E-4', ''], dropped: ['about 5', '5.', '+5', ' 5', '1,000', 'Infinity'] });
+      assert.deepEqual(kept, { kept: ['12', '-3.5', '1e3', '.5', '2E-4', '1e308', ''], dropped: ['about 5', '5.', '+5', ' 5', '1,000', 'Infinity', '1e309'] });
       return kept;
     },
     async 'enter takes a typed note name after the list closed on blur'() {

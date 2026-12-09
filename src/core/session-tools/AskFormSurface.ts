@@ -299,15 +299,17 @@ export function notePickerDataProblems(components: readonly CheckedComponent[], 
 }
 
 /**
- * What an `<input type=number>` keeps: a value in the HTML floating-point grammar (an optional
- * minus, digits with an optional fraction or a leading-point fraction, an optional exponent), or the
- * empty value. Anything else, such as "5." or " 5", is dropped, so the field shows it empty.
+ * What Chromium's `input type=number` keeps: the empty value, or a number in the HTML floating-point
+ * grammar (an optional minus, digits with an optional fraction or a leading-point fraction, an optional
+ * exponent) that is finite as a double. "1e309" overflows to Infinity and is dropped, while "1e308" and
+ * "1e-400", which rounds to zero, are kept. Anything else, such as "5." or " 5", is dropped too, so the
+ * field shows it empty.
  */
 const NUMBER_INPUT_PATTERN = /^-?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$/;
 
-export function isNumberInputValue(value: unknown): boolean {
+function isNumberInputValue(value: unknown): boolean {
   if (typeof value === 'number') return Number.isFinite(value);
-  return typeof value === 'string' && (value === '' || NUMBER_INPUT_PATTERN.test(value));
+  return typeof value === 'string' && (value === '' || (NUMBER_INPUT_PATTERN.test(value) && Number.isFinite(Number(value))));
 }
 
 function isNumberField(component: Readonly<Record<string, unknown>>): boolean {
