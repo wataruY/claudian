@@ -315,6 +315,19 @@ describe('A2UI form request', () => {
     await waitFor(() => expect(prompts.pendingCount).toBe(0));
   });
 
+  it('lays the agent reply and the ask box out inside the form body, so they share its padding', async () => {
+    const { prompts, region, result, channel } = openForm();
+    ask(region(), 'Which env?');
+    const { formId } = await result as { formId: string };
+    const continued = prompts.continueForm({ formId, input: { reply: 'Ask away.' } }, undefined, channel.late);
+
+    const body = region().querySelector<HTMLElement>('.claudian-a2ui-form-body');
+    expect(body?.contains(within(region()).getByText('Ask away.'))).toBe(true);
+    expect(body?.contains(askBox(region()).input)).toBe(true);
+    submit(region());
+    await expect(continued).resolves.toEqual({ status: 'submitted', values: expect.any(Object) });
+  });
+
   it('shows the ask box only for a form that allows requests and has a late channel', () => {
     for (const [form, late] of [[{ ...FORM, allowRequests: undefined }, lateChannel().late], [FORM, undefined]] as const) {
       const parent = document.body.createDiv();
