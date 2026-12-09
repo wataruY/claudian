@@ -10,8 +10,14 @@ let fieldSequence = 0;
 
 type Binder = GenericBinder<AskFormProps>;
 
-/** A child as the binder resolves it: an id, or an id with the data path a template scopes it to. */
-type ChildRef = string | { readonly id: string; readonly basePath: string };
+/** A List row as the binder resolves it: the template and the data path that scopes it. */
+interface TemplateRow {
+  readonly id: string;
+  readonly basePath: string;
+}
+
+/** A child as the binder resolves it: an id, or a template row whose data path scopes it. */
+type ChildRef = string | TemplateRow;
 
 /** An input whose checks can block submit, with where its problems show. */
 interface FormField {
@@ -20,12 +26,6 @@ interface FormField {
   readonly errorsEl: HTMLElement;
   /** Problems stay hidden until a submit attempt fails, then follow the data live. */
   revealed: boolean;
-}
-
-/** A List row as the binder resolves it: the template and the data path that scopes it. */
-interface TemplateRow {
-  readonly id: string;
-  readonly basePath: string;
 }
 
 /** One rendered row of a List: its element, its scope and its Remove button. */

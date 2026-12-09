@@ -1,4 +1,4 @@
-import { isRecord, listTemplateId, subtreeIds, templateMemberIds, valueAt } from '@/core/session-tools/askFormLists';
+import { isRecord, LIST_COMPONENT, listTemplateId, subtreeIds, templateMemberIds, valueAt } from '@/core/session-tools/askFormLists';
 import { type AskFormComponent, decodeAskFormArgs } from '@/core/session-tools/askFormSpec';
 import type { ToolCallInfo } from '@/core/types';
 import { renderLinesExpanded } from '@/features/chat/rendering/tools/toolContentPrimitives';
@@ -63,16 +63,16 @@ function labelOf(component: AskFormComponent): string {
 
 /** One pair per template input for each row of a List, numbered; a List with no rows shows its label alone. */
 function renderListRows(fields: HTMLElement, components: readonly AskFormComponent[], list: AskFormComponent, values: Readonly<Record<string, unknown>> | undefined): void {
-  const templateId = listTemplateId(list);
   const { path } = list.children as { path: string };
   const found = values === undefined ? undefined : valueAt(values, path);
   const rows: unknown[] = Array.isArray(found) ? found : [];
-  if (templateId === undefined || rows.length === 0) {
+  if (rows.length === 0) {
     fields.createEl('dt', { text: labelOf(list) });
     fields.createEl('dd', { text: '' });
     return;
   }
-  const members = subtreeIds(components, templateId);
+  // The decoder accepts a List only with its template, so the template id is always there.
+  const members = subtreeIds(components, listTemplateId(list)!);
   const inputs = components.filter(component => members.has(component.id) && boundPath(component) !== undefined);
   rows.forEach((row, index) => {
     const rowValues = isRecord(row) ? row : {};
@@ -102,7 +102,7 @@ export function renderAskFormContent(container: HTMLElement, tool: ToolSnapshot)
   const fields = root.createEl('dl', { cls: 'claudian-session-tool-fields' });
   for (const component of components) {
     if (inTemplate.has(component.id)) continue;
-    if (component.component === 'List') {
+    if (component.component === LIST_COMPONENT) {
       renderListRows(fields, components, component, outcome?.values);
       continue;
     }
