@@ -144,6 +144,40 @@ describe('NotePicker', () => {
     expect(input.value).toBe('Design A');
   });
 
+  it.each(['design a', 'Design A.md', 'DESIGN A.MD', 'notes/design a'])('resolves the typed name %j on Enter to the one note it names, as Obsidian does', async typed => {
+    const { region, input, result } = open(form({ suggestions: [] }), host(['notes/Design A.md', ...FILES]));
+    keystrokes(input, typed);
+    fireEvent.blur(input);
+    input.focus();
+    press(input, 'Enter');
+    expect(badges(region)).toEqual(['Design A']);
+
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['notes/Design A.md'] } });
+  });
+
+  it.each(['design a', 'Design A.md'])('refuses the typed name %j on Enter when two folders share the note, and says it is ambiguous', typed => {
+    const { region, input } = open(form({ suggestions: [] }), host(['a/Design A.md', 'b/Design A.md', ...FILES]));
+    keystrokes(input, typed);
+    fireEvent.blur(input);
+    press(input, 'Enter');
+    expect(badges(region)).toEqual([]);
+    expect(within(region).getByRole('status').textContent).toBe(t('chat.form.notes.ambiguous', { name: typed }));
+    expect(input.value).toBe(typed);
+  });
+
+  it('resolves a typed name only among the notes in the folder limit', async () => {
+    const { region, input, result } = open(form({ folder: 'notes/', suggestions: [] }), host(['notes/Design A.md', 'other/Design A.md', ...FILES]));
+    keystrokes(input, 'Design A');
+    fireEvent.blur(input);
+    input.focus();
+    press(input, 'Enter');
+    expect(badges(region)).toEqual(['Design A']);
+
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['notes/Design A.md'] } });
+  });
+
   it('types a link with a comma when allowUrls is set, and Enter adds it', async () => {
     const { region, input, result } = open(form({ allowUrls: true, suggestions: [] }));
     keystrokes(input, 'https://example.com/a,b');
