@@ -32,7 +32,7 @@ export function noteBaseName(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '');
 }
 
-/** A vault path as a wiki link target: the whole path without ".md", so notes that share a basename stay apart. */
-export function noteLinkTarget(path: string): string {
+/** A vault path as the answered card writes it inside [[ ]]: the whole path without ".md", so notes that share a basename stay apart. */
+export function notePathWithoutMd(path: string): string {
   return path.replace(/\.md$/i, '');
 }

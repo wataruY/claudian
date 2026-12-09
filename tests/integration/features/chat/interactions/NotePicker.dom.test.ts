@@ -197,7 +197,7 @@ describe('NotePicker', () => {
 });
 
 describe('NotePicker in the transcript', () => {
-  it('shows each note as a wiki link to its path without .md, and each link as typed', () => {
+  it('writes each note as [[its path without .md]] and each link as typed', () => {
     const container = document.body.createDiv();
     renderAskFormContent(container, {
       input: form() as unknown as Record<string, unknown>,
