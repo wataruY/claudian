@@ -345,6 +345,30 @@ export class InlineA2UIForm {
       const value = asString(props.value);
       if (inputEl.value !== value) inputEl.value = value;
     });
+    this.#renderSuggestions(fieldEl, id, binder, inputEl);
+  }
+
+  /** The agent's proposals under a field. Each shows its value and reason; only Use writes the value into the field. */
+  #renderSuggestions(fieldEl: HTMLElement, id: string, binder: Binder, inputEl: HTMLInputElement | HTMLTextAreaElement): void {
+    const suggestions = (binder.snapshot.suggestions as readonly { value: string; description?: string }[] | undefined) ?? [];
+    if (suggestions.length === 0) return;
+    const groupEl = fieldEl.createDiv({
+      cls: 'claudian-a2ui-suggestions', attr: { role: 'group', 'aria-label': t('chat.form.suggestion.label') },
+    });
+    suggestions.forEach((suggestion, index) => {
+      const rowEl = groupEl.createDiv({ cls: 'claudian-a2ui-suggestion' });
+      const valueEl = rowEl.createDiv({ cls: 'claudian-a2ui-suggestion-value', text: suggestion.value, attr: { id: `${id}-suggestion-${index}` } });
+      if (suggestion.description) rowEl.createDiv({ cls: 'claudian-a2ui-suggestion-reason', text: suggestion.description });
+      const useEl = rowEl.createEl('button', {
+        cls: 'claudian-a2ui-form-button claudian-a2ui-suggestion-use',
+        text: t('chat.form.suggestion.use'),
+        attr: { type: 'button', 'aria-describedby': valueEl.id },
+      });
+      useEl.addEventListener('click', () => {
+        write(binder.snapshot, suggestion.value);
+        inputEl.focus();
+      });
+    });
   }
 
   #renderCheckBox(scope: FormScope, parentEl: HTMLElement, binder: Binder): void {

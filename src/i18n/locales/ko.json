@@ -261,6 +261,10 @@
         "recommended": "추천",
         "uses": "노트 {count}개"
       },
+      "suggestion": {
+        "label": "에이전트 제안",
+        "use": "사용"
+      },
       "list": {
         "add": "행 추가",
         "remove": "{row}번 행 삭제"

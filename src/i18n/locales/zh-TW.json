@@ -261,6 +261,10 @@
         "recommended": "推薦",
         "uses": "{count} 篇筆記"
       },
+      "suggestion": {
+        "label": "代理建議",
+        "use": "使用"
+      },
       "list": {
         "add": "新增一行",
         "remove": "刪除第 {row} 行"

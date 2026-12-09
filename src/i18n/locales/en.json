@@ -261,6 +261,10 @@
         "recommended": "recommended",
         "uses": "{count} notes"
       },
+      "suggestion": {
+        "label": "Suggested by the agent",
+        "use": "Use"
+      },
       "list": {
         "add": "Add row",
         "remove": "Remove row {row}"

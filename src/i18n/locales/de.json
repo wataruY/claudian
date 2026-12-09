@@ -261,6 +261,10 @@
         "recommended": "empfohlen",
         "uses": "{count} Notizen"
       },
+      "suggestion": {
+        "label": "Vom Agenten vorgeschlagen",
+        "use": "Übernehmen"
+      },
       "list": {
         "add": "Zeile hinzufügen",
         "remove": "Zeile {row} entfernen"

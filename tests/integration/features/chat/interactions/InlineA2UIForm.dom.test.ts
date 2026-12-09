@@ -676,3 +676,59 @@ describe('A2UI form List rows', () => {
     });
   });
 });
+
+describe('A2UI form suggestions', () => {
+  const NOTE: SessionToolAskFormArgs = {
+    title: 'Note',
+    components: [
+      { id: 'root', component: 'Column', children: ['summary'] },
+      {
+        id: 'summary', component: 'TextField', label: 'Summary', variant: 'longText', value: { path: '/summary' },
+        suggestions: [{ value: 'Line one\nLine two', description: 'Covers both points' }, { value: 'Short', description: 'One word' }],
+      },
+    ],
+  };
+  const summaryOf = (region: HTMLElement) => within(region).getByRole('textbox', { name: 'Summary' }) as HTMLTextAreaElement;
+  const useButtons = (region: HTMLElement) => within(region).getAllByRole('button', { name: 'Use' });
+
+  it('shows each suggestion with its reason under the field, and leaves the field empty', async () => {
+    const { parent, region } = open(NOTE);
+
+    expect(summaryOf(region).value).toBe('');
+    const group = within(region).getByRole('group', { name: 'Suggested by the agent' });
+    expect(within(group).getByText('Covers both points')).toBeTruthy();
+    expect(within(group).getByText('One word')).toBeTruthy();
+    expect(useButtons(region)).toHaveLength(2);
+    expect(await axe(parent)).toHaveNoViolations();
+  });
+
+  it('writes the value in on Use, replacing what was typed, and submits it', async () => {
+    const { result, region } = open(NOTE);
+    fireEvent.input(summaryOf(region), { target: { value: 'Mine' } });
+
+    fireEvent.click(useButtons(region)[0]!);
+
+    expect(summaryOf(region).value).toBe('Line one\nLine two');
+    expect(document.activeElement).toBe(summaryOf(region));
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { summary: 'Line one\nLine two' } });
+  });
+
+  it('writes a List row\'s suggestion into that row only', async () => {
+    const { result, region } = open({
+      components: [
+        { id: 'root', component: 'Column', children: { componentId: 'row', path: '/guests' } },
+        { id: 'row', component: 'TextField', label: 'Guest', value: { path: 'name' }, suggestions: [{ value: 'Bo' }] },
+      ],
+      data: { guests: [{ name: '' }, { name: '' }] },
+    });
+    const [first, second] = within(region).getAllByRole('textbox', { name: 'Guest' }) as HTMLInputElement[];
+
+    fireEvent.click(useButtons(region)[1]!);
+
+    expect(first).toHaveProperty('value', '');
+    expect(second).toHaveProperty('value', 'Bo');
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { guests: [{ name: '' }, { name: 'Bo' }] } });
+  });
+});

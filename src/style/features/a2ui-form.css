@@ -438,6 +438,48 @@ button.claudian-a2ui-tag-remove:hover {
   display: none;
 }
 
+/* Agent suggestions under a field: the value takes the left column, clamped to four lines, and Use the right. */
+.claudian-a2ui-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.claudian-a2ui-suggestion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 8px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+
+.claudian-a2ui-suggestion-value {
+  grid-column: 1;
+  grid-row: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.claudian-a2ui-suggestion-reason {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  color: var(--text-muted);
+  font-size: calc(12 * var(--claudian-font-px));
+  overflow-wrap: anywhere;
+}
+
+button.claudian-a2ui-suggestion-use {
+  grid-column: 2;
+  grid-row: 1;
+}
+
 .claudian-a2ui-slider {
   display: flex;
   align-items: center;

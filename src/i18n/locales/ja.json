@@ -261,6 +261,10 @@
         "recommended": "おすすめ",
         "uses": "{count} 件"
       },
+      "suggestion": {
+        "label": "エージェントの提案",
+        "use": "使う"
+      },
       "list": {
         "add": "行を追加",
         "remove": "{row} 行目を削除"

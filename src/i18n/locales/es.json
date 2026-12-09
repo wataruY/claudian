@@ -261,6 +261,10 @@
         "recommended": "recomendada",
         "uses": "{count} notas"
       },
+      "suggestion": {
+        "label": "Sugerido por el agente",
+        "use": "Usar"
+      },
       "list": {
         "add": "Añadir fila",
         "remove": "Quitar la fila {row}"
