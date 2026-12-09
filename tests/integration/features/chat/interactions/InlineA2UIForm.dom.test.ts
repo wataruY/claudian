@@ -696,6 +696,7 @@ describe('A2UI form suggestions', () => {
 
     expect(summaryOf(region).value).toBe('');
     const group = within(region).getByRole('group', { name: 'Suggested by the agent' });
+    expect(within(region).getByText('Suggested by the agent')).toBeTruthy();
     expect(within(group).getByText('Covers both points')).toBeTruthy();
     expect(within(group).getByText('One word')).toBeTruthy();
     expect(useButtons(region)).toHaveLength(2);

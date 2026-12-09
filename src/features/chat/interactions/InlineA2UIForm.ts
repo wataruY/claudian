@@ -359,9 +359,8 @@ export class InlineA2UIForm {
   #renderSuggestions(fieldEl: HTMLElement, id: string, binder: Binder, inputEl: HTMLInputElement | HTMLTextAreaElement): void {
     const suggestions = (binder.snapshot.suggestions as readonly { value: string; description?: string }[] | undefined) ?? [];
     if (suggestions.length === 0) return;
-    const groupEl = fieldEl.createDiv({
-      cls: 'claudian-a2ui-suggestions', attr: { role: 'group', 'aria-label': t('chat.form.suggestion.label') },
-    });
+    const labelEl = fieldEl.createDiv({ cls: 'claudian-a2ui-suggestions-label', text: t('chat.form.suggestion.label'), attr: { id: `${id}-suggestions` } });
+    const groupEl = fieldEl.createDiv({ cls: 'claudian-a2ui-suggestions', attr: { role: 'group', 'aria-labelledby': labelEl.id } });
     suggestions.forEach((suggestion, index) => {
       const rowEl = groupEl.createDiv({ cls: 'claudian-a2ui-suggestion' });
       const valueEl = rowEl.createDiv({ cls: 'claudian-a2ui-suggestion-value', text: suggestion.value, attr: { id: `${id}-suggestion-${index}` } });
