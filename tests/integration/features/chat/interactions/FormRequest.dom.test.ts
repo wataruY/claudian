@@ -200,6 +200,38 @@ describe('A2UI form request', () => {
     held.land();
   });
 
+  it('closes a form the user cancels while its question sends, and tells the agent it was cancelled', async () => {
+    const held = heldSend();
+    const { prompts, region, result, channel } = openForm(held.send);
+    ask(region(), 'First question');
+    const { formId } = await result as { formId: string };
+
+    ask(region(), 'Second question');
+    fireEvent.click(within(region()).getByRole('button', { name: t('common.cancel') }));
+    expect(prompts.pendingCount).toBe(0);
+
+    held.land();
+    await flush();
+    expect(channel.sent).toHaveLength(1);
+    const message = await prompts.continueForm({ formId, input: {} }, undefined, channel.late).then(() => '', (error: Error) => error.message);
+    expect(message).toContain('was cancelled by the user, so no answer will arrive');
+  });
+
+  it('ignores Cancel while an answer is sending, since the answer cannot be taken back', async () => {
+    const held = heldSend();
+    const { prompts, region, result } = openForm(held.send);
+    ask(region(), 'Which env?');
+    await result;
+
+    fireEvent.click(within(region()).getByRole('radio', { name: 'Prod' }));
+    submit(region());
+    fireEvent.click(within(region()).getByRole('button', { name: t('common.cancel') }));
+    expect(prompts.pendingCount).toBe(1);
+
+    held.land();
+    await waitFor(() => expect(prompts.pendingCount).toBe(0));
+  });
+
   it('shows the note of the phase an answer was sent from, also after the form is shown again while it sends', async () => {
     const held = heldSend();
     const { prompts, region, result } = openForm(held.send);
