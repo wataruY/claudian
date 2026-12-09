@@ -286,7 +286,7 @@ const ASK_FORM_DESCRIPTION = [
   'Components:',
   'Column/Row {children: [ids], justify?, align?};',
   'Card {child: id};',
-  'Explained {child, description}: Markdown above child, with vault embeds ![[img.png]] or ![[Note#heading]];',
+  'Explained {child, description}: Markdown above child (place child only here), with vault embeds ![[img.png]] or ![[Note#heading]];',
   'Divider {axis?};',
   'Text {text, variant?: h1|h2|h3|h4|h5|caption|body};',
   'TextField {label, value, variant?: shortText|longText|number|obscured};',
