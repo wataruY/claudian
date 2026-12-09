@@ -58,20 +58,31 @@ describe('askFormContent', () => {
 
   describe('a continuation call', () => {
     const continuation = { formId: 'form:1', update: [{ id: 'name', suggestions: [{ value: 'orca' }] }], reply: 'Added one suggestion.' };
+    // The user's answers stay out of the card: a continuation has no components to label them, and an obscured field would print in clear text.
+    const answers = { name: 'orca-lab-7', token: 'hunter2', env: ['prod'], atoms: [{ type: ['decision'] }] };
 
-    it('shows its reply and the answers it returned, keyed by their names, with no raw JSON', () => {
-      const card = cardFor(JSON.stringify({ status: 'submitted', values: { name: 'orca', env: ['prod', 'staging'], ok: true, atoms: [{ type: ['decision'] }] } }), continuation);
+    it('shows its reply and that the form was submitted, never the values', () => {
+      const card = cardFor(JSON.stringify({ status: 'submitted', values: answers }), continuation);
 
-      expect([...card.querySelectorAll('dt')].map(term => term.textContent)).toEqual(['Agent reply', 'name', 'env', 'ok', '1. type']);
-      expect([...card.querySelectorAll('dd')].map(detail => detail.textContent)).toEqual(['Added one suggestion.', 'orca', 'prod, staging', '✓', 'decision']);
-      expect(card.textContent).not.toContain('{"');
+      expect([...card.querySelectorAll('dt')].map(term => term.textContent)).toEqual(['Agent reply']);
+      expect([...card.querySelectorAll('dd')].map(detail => detail.textContent)).toEqual(['Added one suggestion.']);
+      expect(card.textContent).toContain('Submitted');
+      for (const secret of ['orca-lab-7', 'hunter2', 'prod', 'decision']) expect(card.textContent).not.toContain(secret);
     });
 
-    it('shows the cancelled notice when the form was cancelled', () => {
+    it('shows its reply and the request the user asked, never the values', () => {
+      const card = cardFor(JSON.stringify({ status: 'request', formId: 'form:1', request: 'Why prod?', values: answers }), continuation);
+
+      expect([...card.querySelectorAll('dt')].map(term => term.textContent)).toEqual(['Agent reply', 'Asked the agent']);
+      expect([...card.querySelectorAll('dd')].map(detail => detail.textContent)).toEqual(['Added one suggestion.', 'Why prod?']);
+      for (const secret of ['orca-lab-7', 'hunter2']) expect(card.textContent).not.toContain(secret);
+    });
+
+    it('shows its reply and the cancelled notice when the form was cancelled', () => {
       const card = cardFor(JSON.stringify({ status: 'cancelled' }), continuation);
 
+      expect([...card.querySelectorAll('dd')].map(detail => detail.textContent)).toEqual(['Added one suggestion.']);
       expect(card.textContent).toContain('Cancelled');
-      expect(card.querySelector('dd')).toBeNull();
     });
 
     it('shows only the reply while the continuation has no result yet', () => {
