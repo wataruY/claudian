@@ -296,7 +296,7 @@ export function notePickerDataProblems(components: readonly CheckedComponent[], 
     return held.flatMap((value: unknown) => {
       if (typeof value !== 'string') return [];
       const refusal = noteRefusal(value, component.allowUrls, prefix);
-      return refusal === undefined ? [] : [`${name}: initial value ${noteRefusalReason(refusal, value, prefix)}`];
+      return refusal === undefined ? [] : [`Component "${name}" (NotePicker): initial value ${noteRefusalReason(refusal, value, prefix)}`];
     });
   });
 }

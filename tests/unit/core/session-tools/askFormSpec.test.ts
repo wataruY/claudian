@@ -251,9 +251,9 @@ describe('claudian_ask_user_form decoding', () => {
 
     // The picker holds an initial value as given, so it must meet the rules a suggestion meets.
     it.each([
-      ['outside its folder', { folder: 'records/' }, 'daily/a.md', /"daily\/a\.md".*outside the folder "records\/"/],
-      ['a link without allowUrls', {}, 'https://example.com/s/1', /"https:\/\/example\.com\/s\/1".*allowUrls/],
-      ['not a vault path', {}, '/records/a.md', /"\/records\/a\.md".*not a vault path/],
+      ['outside its folder', { folder: 'records/' }, 'daily/a.md', /Component "root" \(NotePicker\): initial value "daily\/a\.md".*outside the folder "records\/"/],
+      ['a link without allowUrls', {}, 'https://example.com/s/1', /Component "root" \(NotePicker\): initial value "https:\/\/example\.com\/s\/1".*allowUrls/],
+      ['not a vault path', {}, '/records/a.md', /Component "root" \(NotePicker\): initial value "\/records\/a\.md".*not a vault path/],
     ])('rejects an initial value %s', (_label, extra, value, pattern) => {
       expect(errorOf({ ...notes(extra), data: { sources: [value] } })).toMatch(pattern);
     });
