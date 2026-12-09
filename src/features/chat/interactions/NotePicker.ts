@@ -21,10 +21,18 @@ function noteName(value: string): string {
   return isWebUrl(value) ? value : noteBaseName(value);
 }
 
-/** The vault paths typed text names: its full path or its basename, without ".md", in any case, as Obsidian matches a note. */
+/**
+ * The vault paths typed text names, by the first tier with any match: the exact path; with a folder in
+ * the text, the path in any case without ".md"; otherwise the basename in any case without ".md". A bare
+ * name therefore stays ambiguous when a note of that name sits at the root and another in a folder.
+ */
 function notesNamed(typed: string, files: readonly string[]): string[] {
+  const exact = files.filter(path => path === typed);
+  if (exact.length > 0) return exact;
   const name = typed.replace(/\.md$/i, '').toLowerCase();
-  return files.filter(path => path.replace(/\.md$/i, '').toLowerCase() === name || noteBaseName(path).toLowerCase() === name);
+  const byPath = typed.includes('/') ? files.filter(path => path.replace(/\.md$/i, '').toLowerCase() === name) : [];
+  if (byPath.length > 0) return byPath;
+  return files.filter(path => noteBaseName(path).toLowerCase() === name);
 }
 
 /**

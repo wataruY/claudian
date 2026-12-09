@@ -43,8 +43,8 @@ export interface CandidateKind {
   /** The canonical form of typed text and of suggestions, before they are checked. Initial values are held as given. */
   normalize(raw: string): string;
   /**
-   * What typed text names when Enter or Tab adds it: the entry, or a refusal to show. Picks and suggestions
-   * never pass through it. Without it, typed text is the entry as normalized.
+   * What typed text names when Enter or a commit key adds it: the entry, or a refusal to show. Picks and
+   * suggestions never pass through it. Without it, typed text is the entry as normalized.
    */
   resolveTyped?(text: string): string | { readonly refuse: string };
   /** Two values with the same key are the same entry. */

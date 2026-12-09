@@ -329,7 +329,7 @@ function checks(page) {
       return result;
     },
     async 'a number input keeps the values the number rule accepts and drops the rest'() {
-      // The rule in askFormSpec and AskFormSurface is the HTML number grammar; the browser decides what an input keeps.
+      // The rule in askFormSpec and AskFormSurface is the HTML number grammar plus finite as a double; the browser decides what an input keeps.
       const kept = await page.eval(`const input = document.createElement('input'); input.type = 'number'; document.body.append(input);
         const out = { kept: [], dropped: [] };
         for (const value of ['12', '-3.5', '1e3', '.5', '2E-4', '1e308', '', 'about 5', '5.', '+5', ' 5', '1,000', 'Infinity', '1e309']) {
