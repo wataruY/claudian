@@ -27,7 +27,12 @@ export function vaultFolderPrefix(folder: string): string {
   return folder.endsWith('/') ? folder : `${folder}/`;
 }
 
-/** A vault path's note name as a wiki link shows it: the basename without ".md". */
+/** A vault path's note name as a badge shows it: the basename without ".md". */
 export function noteBaseName(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '');
+}
+
+/** A vault path as a wiki link target: the whole path without ".md", so notes that share a basename stay apart. */
+export function noteLinkTarget(path: string): string {
+  return path.replace(/\.md$/i, '');
 }

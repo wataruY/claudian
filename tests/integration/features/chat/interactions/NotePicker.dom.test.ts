@@ -197,12 +197,21 @@ describe('NotePicker', () => {
 });
 
 describe('NotePicker in the transcript', () => {
-  it('shows each note as a wiki link to its basename and each link as typed', () => {
+  it('shows each note as a wiki link to its path without .md, and each link as typed', () => {
     const container = document.body.createDiv();
     renderAskFormContent(container, {
       input: form() as unknown as Record<string, unknown>,
       result: JSON.stringify({ status: 'submitted', values: { sources: ['records/rec-agent-view.md', 'https://example.com/s/1'] } }),
     });
-    expect(container.querySelector('dd')!.textContent).toBe('[[rec-agent-view]] https://example.com/s/1');
+    expect(container.querySelector('dd')!.textContent).toBe('[[records/rec-agent-view]] https://example.com/s/1');
+  });
+
+  it('keeps two notes with the same basename apart', () => {
+    const container = document.body.createDiv();
+    renderAskFormContent(container, {
+      input: form() as unknown as Record<string, unknown>,
+      result: JSON.stringify({ status: 'submitted', values: { sources: ['a/README.md', 'b/README.md'] } }),
+    });
+    expect(container.querySelector('dd')!.textContent).toBe('[[a/README]] [[b/README]]');
   });
 });
