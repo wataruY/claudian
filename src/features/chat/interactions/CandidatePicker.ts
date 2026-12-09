@@ -40,7 +40,7 @@ export interface CandidateKind {
   readonly messages: CandidateMessages;
   /** Keys that add the typed text besides Enter and Tab; any other key is typed as usual. */
   readonly commitKeys: readonly string[];
-  /** The canonical form of typed or picked text, before it is checked. Suggestions and initial values get it too. */
+  /** The canonical form of typed text and of suggestions, before they are checked. Initial values are held as given. */
   normalize(raw: string): string;
   /**
    * What typed text names when Enter or Tab adds it: the entry, or a refusal to show. Picks and suggestions

@@ -43,7 +43,7 @@ function noteKind(allowUrls: boolean, files: readonly string[], vaultKnown: bool
     // Names and links hold spaces and commas, so only Enter and Tab add them.
     commitKeys: [],
     normalize: raw => raw.trim(),
-    // Only typed text on Enter names a note: a suggestion or an initial value is held as given, so it is never rewritten here.
+    // Only typed text on Enter names a note. A suggestion or an initial value is never resolved to one; it stays as its author gave it.
     resolveTyped(text) {
       const named = notesNamed(text, files);
       // Two notes share the name, so no one is picked; the person types the path.
