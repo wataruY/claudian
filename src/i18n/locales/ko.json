@@ -260,6 +260,10 @@
         "suggestions": "제안",
         "recommended": "추천",
         "uses": "노트 {count}개"
+      },
+      "list": {
+        "add": "행 추가",
+        "remove": "{row}번 행 삭제"
       }
     },
     "pending": {

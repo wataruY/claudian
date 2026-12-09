@@ -260,6 +260,10 @@
         "suggestions": "Sugestões",
         "recommended": "recomendada",
         "uses": "{count} notas"
+      },
+      "list": {
+        "add": "Adicionar linha",
+        "remove": "Remover a linha {row}"
       }
     },
     "pending": {

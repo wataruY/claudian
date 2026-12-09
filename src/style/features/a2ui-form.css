@@ -469,6 +469,42 @@ button.claudian-a2ui-form-button {
   font-size: inherit;
 }
 
+.claudian-a2ui-list {
+  gap: 8px;
+}
+
+.claudian-a2ui-list-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.claudian-a2ui-list-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.claudian-a2ui-list-row-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.claudian-a2ui-list-row + .claudian-a2ui-list-row {
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.claudian-a2ui-list-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+
 .claudian-a2ui-form-note {
   color: var(--text-muted);
   font-size: calc(12 * var(--claudian-font-px));

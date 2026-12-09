@@ -260,6 +260,10 @@
         "suggestions": "建議",
         "recommended": "推薦",
         "uses": "{count} 篇筆記"
+      },
+      "list": {
+        "add": "新增一行",
+        "remove": "刪除第 {row} 行"
       }
     },
     "pending": {

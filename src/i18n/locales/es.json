@@ -260,6 +260,10 @@
         "suggestions": "Sugerencias",
         "recommended": "recomendada",
         "uses": "{count} notas"
+      },
+      "list": {
+        "add": "Añadir fila",
+        "remove": "Quitar la fila {row}"
       }
     },
     "pending": {

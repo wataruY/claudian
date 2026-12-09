@@ -260,6 +260,10 @@
         "suggestions": "建议",
         "recommended": "推荐",
         "uses": "{count} 篇笔记"
+      },
+      "list": {
+        "add": "添加一行",
+        "remove": "删除第 {row} 行"
       }
     },
     "pending": {

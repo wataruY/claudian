@@ -260,6 +260,10 @@
         "suggestions": "提案",
         "recommended": "おすすめ",
         "uses": "{count} 件"
+      },
+      "list": {
+        "add": "行を追加",
+        "remove": "{row} 行目を削除"
       }
     },
     "pending": {

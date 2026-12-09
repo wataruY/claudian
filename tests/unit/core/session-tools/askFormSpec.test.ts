@@ -46,6 +46,7 @@ describe('claudian_ask_user_form decoding', () => {
     expect(spec.description.length).toBeLessThan(2500);
     expect(spec.description).toContain('root');
     expect(spec.description).toContain('TagPicker');
+    expect(spec.description).toContain('List {children');
   });
 
   it('decodes a valid form', () => {

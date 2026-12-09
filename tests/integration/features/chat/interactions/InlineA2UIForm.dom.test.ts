@@ -494,3 +494,135 @@ describe('A2UI form Markdown descriptions', () => {
     prompts.dismissAll();
   });
 });
+
+describe('A2UI form List rows', () => {
+  const atomsWith = (list: Record<string, unknown> = {}, data?: Record<string, unknown>): SessionToolAskFormArgs => ({
+    title: 'Atoms',
+    components: [
+      { id: 'root', component: 'Column', children: ['atoms'] },
+      { id: 'atoms', component: 'List', label: 'Atoms', addLabel: 'Add an Atom', children: { componentId: 'row', path: '/atoms' }, ...list },
+      { id: 'row', component: 'Column', children: ['type', 'body'] },
+      { id: 'type', component: 'TextField', label: 'Type', value: { path: 'type' } },
+      { id: 'body', component: 'TextField', label: 'Body', value: { path: 'body' }, variant: 'longText' },
+    ],
+    ...(data ? { data } : {}),
+  });
+  const ATOMS = atomsWith();
+  const types = (region: HTMLElement) => within(region).queryAllByRole('textbox', { name: 'Type' }) as HTMLInputElement[];
+  const bodies = (region: HTMLElement) => within(region).queryAllByRole('textbox', { name: 'Body' }) as HTMLInputElement[];
+  const addAtom = (region: HTMLElement) => fireEvent.click(within(region).getByRole('button', { name: 'Add an Atom' }));
+  const removeRow = (region: HTMLElement, row: number) => fireEvent.click(within(region).getByRole('button', { name: `Remove row ${row}` }));
+  const typeAt = (region: HTMLElement, index: number, value: string) => fireEvent.input(types(region)[index]!, { target: { value } });
+  const bodyAt = (region: HTMLElement, index: number, value: string) => fireEvent.input(bodies(region)[index]!, { target: { value } });
+
+  it('adds two rows that start empty, removes the first, and submits the rest with their values', async () => {
+    const { parent, prompts, result, region } = open(ATOMS);
+    addAtom(region);
+    addAtom(region);
+    expect(types(region).map(input => input.value)).toEqual(['', '']);
+    typeAt(region, 0, 'Decision');
+    bodyAt(region, 0, 'Use the vault');
+    typeAt(region, 1, 'Finding');
+    removeRow(region, 1);
+    expect(types(region)).toHaveLength(1);
+    expect(await axe(parent)).toHaveNoViolations();
+
+    submit(region);
+
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { atoms: [{ type: 'Finding', body: '' }] } });
+    expect(prompts.pendingCount).toBe(0);
+  });
+
+  it('keeps the rows in order when a middle row is removed', async () => {
+    const { result, region } = open(ATOMS);
+    addAtom(region);
+    addAtom(region);
+    addAtom(region);
+    typeAt(region, 0, 'A');
+    bodyAt(region, 0, 'a1');
+    typeAt(region, 1, 'B');
+    typeAt(region, 2, 'C');
+    bodyAt(region, 2, 'c1');
+
+    removeRow(region, 2);
+    submit(region);
+
+    await expect(result).resolves.toEqual({
+      status: 'submitted',
+      values: { atoms: [{ type: 'A', body: 'a1' }, { type: 'C', body: 'c1' }] },
+    });
+  });
+
+  it('starts a new row from empty values and never from the rows the agent proposed', () => {
+    const { region } = open(atomsWith({}, { atoms: [{ type: 'Decision', body: 'keep' }] }));
+
+    addAtom(region);
+
+    expect(types(region).map(input => input.value)).toEqual(['Decision', '']);
+    expect(bodies(region).map(input => input.value)).toEqual(['keep', '']);
+  });
+
+  it('moves focus to the new row on Add and to the row that moved up on Remove', () => {
+    const { region } = open(ATOMS);
+    addAtom(region);
+    expect(document.activeElement).toBe(types(region)[0]);
+    addAtom(region);
+    expect(document.activeElement).toBe(types(region)[1]);
+    typeAt(region, 0, 'A');
+    typeAt(region, 1, 'B');
+
+    removeRow(region, 1);
+
+    expect(document.activeElement).toBe(types(region)[0]);
+    expect(types(region)[0]).toHaveProperty('value', 'B');
+    removeRow(region, 1);
+    expect(document.activeElement).toBe(within(region).getByRole('button', { name: 'Add an Atom' }));
+  });
+
+  it('keeps the focused input and its element when a row is typed in', () => {
+    const { region } = open(atomsWith({}, { atoms: [{ type: 'a' }, { type: 'b' }] }));
+    const [first] = types(region);
+    first!.focus();
+
+    typeAt(region, 0, 'Decision');
+    typeAt(region, 0, 'Decisions');
+
+    expect(types(region)[0]).toBe(first);
+    expect(document.activeElement).toBe(first);
+    expect(first).toHaveProperty('value', 'Decisions');
+  });
+
+  it('disables Remove at min and hides Add at max', () => {
+    const { region } = open(atomsWith({ min: 1, max: 2 }));
+    expect(types(region)).toHaveLength(1);
+    expect(within(region).getByRole('button', { name: 'Remove row 1' })).toHaveProperty('disabled', true);
+
+    addAtom(region);
+
+    expect(within(region).getByRole('button', { name: 'Remove row 1' })).toHaveProperty('disabled', false);
+    expect(within(region).queryByRole('button', { name: 'Add an Atom' })).toBeNull();
+  });
+
+  it('blocks submit for a row that fails its check and stops blocking once that row is removed', async () => {
+    const { prompts, result, region } = open({
+      components: [
+        { id: 'root', component: 'Column', children: ['atoms'] },
+        { id: 'atoms', component: 'List', addLabel: 'Add an Atom', children: { componentId: 'row', path: '/atoms' } },
+        {
+          id: 'row', component: 'TextField', label: 'Type', value: { path: 'type' },
+          checks: [{ condition: { call: 'required', args: { value: { path: 'type' } } }, message: 'Type is required' }],
+        },
+      ],
+    });
+    addAtom(region);
+
+    submit(region);
+    expect(within(region).getByText('Type is required')).toBeTruthy();
+    expect(prompts.pendingCount).toBe(1);
+
+    removeRow(region, 1);
+    submit(region);
+
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { atoms: [] } });
+  });
+});

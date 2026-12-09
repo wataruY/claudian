@@ -22,6 +22,19 @@ interface FormField {
   revealed: boolean;
 }
 
+/** A List row as the binder resolves it: the template and the data path that scopes it. */
+interface TemplateRow {
+  readonly id: string;
+  readonly basePath: string;
+}
+
+/** One rendered row of a List: its element, its scope and its Remove button. */
+interface ListRow {
+  readonly el: HTMLElement;
+  readonly scope: FormScope;
+  readonly removeEl: HTMLButtonElement;
+}
+
 /** What the form needs from the chat around it: Markdown rendering and the vault's tags. */
 export interface AskFormHost {
   /** Renders Markdown the agent wrote (text and vault embeds) into an element. */
@@ -188,7 +201,10 @@ export class InlineA2UIForm {
   }
 
   #submit(): void {
-    const failing = this.root.allFields().filter(field => field.binder.snapshot.isValid === false);
+    // Rows are walked after the fields around them, so put the problems back in document order.
+    const failing = this.root.allFields()
+      .filter(field => field.binder.snapshot.isValid === false)
+      .sort((a, b) => (a.focusEl.compareDocumentPosition(b.focusEl) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
     for (const field of failing) {
       field.revealed = true;
       this.#showProblems(field, field.binder.snapshot);
@@ -268,6 +284,7 @@ export class InlineA2UIForm {
       case 'TagPicker': return this.#renderTagPicker(scope, parentEl, binder, id);
       case 'Slider': return this.#renderSlider(scope, parentEl, binder, id);
       case 'DateTimeInput': return this.#renderDateTime(scope, parentEl, binder, id);
+      case 'List': return this.#renderList(scope, parentEl, binder, id);
     }
   }
 
@@ -436,6 +453,68 @@ export class InlineA2UIForm {
       inputEl.value = typeof props.value === 'number' ? String(props.value) : inputEl.min;
       outputEl.setText(inputEl.value);
     });
+  }
+
+  /**
+   * One template row per array item, each with its own Remove button, and an Add button below. Rows
+   * are rebuilt only when their count changes: the binder also fires for every edit inside a row, and
+   * a rebuild there would drop the focus the user is typing with.
+   */
+  #renderList(scope: FormScope, parentEl: HTMLElement, binder: Binder, componentId: string): void {
+    const fieldsetEl = parentEl.createEl('fieldset', { cls: 'claudian-a2ui-field claudian-a2ui-list' });
+    const legendEl = fieldsetEl.createEl('legend', { cls: 'claudian-a2ui-label' });
+    const rowsEl = fieldsetEl.createDiv({ cls: 'claudian-a2ui-list-rows' });
+    const actionsEl = fieldsetEl.createDiv({ cls: 'claudian-a2ui-list-actions' });
+    const addEl = actionsEl.createEl('button', { cls: 'claudian-a2ui-form-button', attr: { type: 'button' } });
+    let rows: ListRow[] = [];
+    let shownCount: number | undefined;
+
+    const focusFirstControl = (el: HTMLElement | undefined): void => {
+      el?.querySelector<HTMLElement>('input, textarea, select, button')?.focus();
+    };
+    const removeAt = (index: number): void => {
+      if (!this.surface.removeRow(componentId, index)) return;
+      focusFirstControl(rows[index]?.el);
+      if (rows[index] === undefined && !addEl.hidden) addEl.focus();
+    };
+    const showRows = (children: readonly TemplateRow[]): void => {
+      for (const row of rows) this.#dropRow(scope, row);
+      rows = children.map((child, index) => {
+        const rowScope = scope.child();
+        const el = rowsEl.createDiv({ cls: 'claudian-a2ui-list-row' });
+        this.#renderComponent(rowScope, el.createDiv({ cls: 'claudian-a2ui-list-row-body' }), child.id, child.basePath);
+        const removeEl = el.createEl('button', {
+          cls: 'claudian-a2ui-form-button claudian-a2ui-list-remove',
+          text: t('chat.form.list.remove', { row: index + 1 }),
+          attr: { type: 'button' },
+        });
+        removeEl.addEventListener('click', () => removeAt(index));
+        return { el, scope: rowScope, removeEl };
+      });
+      shownCount = children.length;
+    };
+
+    addEl.addEventListener('click', () => {
+      if (!this.surface.addRow(componentId)) return;
+      focusFirstControl(rows.at(-1)?.el);
+    });
+
+    this.#watch(scope, binder, (props) => {
+      this.#setLabel(legendEl, fieldsetEl, props.label, componentId);
+      const children = (props.children as readonly TemplateRow[] | undefined) ?? [];
+      if (children.length !== shownCount) showRows(children);
+      addEl.setText(asString(props.addLabel) || t('chat.form.list.add'));
+      const limits = this.surface.listLimits(componentId);
+      addEl.hidden = limits === undefined || rows.length >= limits.max;
+      for (const row of rows) row.removeEl.disabled = limits === undefined || rows.length <= limits.min;
+    });
+  }
+
+  /** Ends a row's scope and removes its elements, releasing what its Markdown rendered. */
+  #dropRow(scope: FormScope, row: ListRow): void {
+    this.host?.release(row.el);
+    scope.drop(row.scope);
+    row.el.remove();
   }
 
   #renderDateTime(scope: FormScope, parentEl: HTMLElement, binder: Binder, componentId: string): void {
