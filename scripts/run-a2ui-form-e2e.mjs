@@ -277,6 +277,34 @@ function checks(page) {
       assert.deepEqual(result, { status: 'submitted', values: { env: ['staging'] } });
       return result;
     },
+    async 'note picker completes in its folder, takes a suggestion, refuses a missing one and submits both'() {
+      await ask({ title: 'Notes', components: [{ id: 'root', component: 'NotePicker', label: 'Sources', value: { path: '/sources' }, folder: 'notes/', suggestions: [
+        { value: 'notes/Design A.md', description: 'The design under review', recommended: true }, { value: 'notes/Gone.md', description: 'Deleted' }] }] });
+      await page.eval(`__e2e.focusView(); document.querySelector('.claudian-a2ui-tags input').focus()`);
+      const listed = () => page.eval(`return [...document.querySelectorAll('.claudian-a2ui-tags [role=option]')].map(o => o.textContent.replace(/\\s+/g, ' ').trim())`);
+      await page.type('red');
+      assert.deepEqual(await listed(), [], 'the folder limit hides images/red.png');
+      for (let i = 0; i < 3; i++) await page.press('Backspace');
+      await page.type('huge');
+      assert.match((await listed())[0], /Huge/);
+      await page.press('Enter');
+      const expanded = () => page.eval(`return document.querySelector('.claudian-a2ui-tags input').getAttribute('aria-expanded')`);
+      await page.type('de');
+      assert.equal(await expanded(), 'true');
+      await page.press('Escape');
+      assert.equal(await expanded(), 'false', 'Escape closes the note list first');
+      assert.equal(await page.eval(`return !!document.querySelector('.claudian-a2ui-form')`), true);
+      await page.click('.claudian-a2ui-tag-suggestion', 0);
+      assert.equal(await page.eval(`return document.querySelector('.claudian-a2ui-tag-suggestion').getAttribute('aria-checked')`), 'true');
+      await page.click('.claudian-a2ui-tag-suggestion', 1);
+      assert.equal(await page.eval(`return document.querySelectorAll('.claudian-a2ui-tag').length`), 2, 'the missing suggestion is not added');
+      await page.screenshot('notes');
+      await page.click('.claudian-a2ui-form-button.mod-cta');
+      await page.until('__e2e.result', 'submit result');
+      const result = await page.eval('return __e2e.result');
+      assert.deepEqual(result, { status: 'submitted', values: { sources: ['notes/Huge.md', 'notes/Design A.md'] } });
+      return result;
+    },
     async 'escape closes the tag list first, then cancels the form'() {
       await ask({ title: 'Escape', components: [{ id: 'root', component: 'TagPicker', value: { path: '/tags' } }] });
       await page.eval(`__e2e.focusView(); document.querySelector('.claudian-a2ui-tags input').focus()`);
