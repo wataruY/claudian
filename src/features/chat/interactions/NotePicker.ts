@@ -13,7 +13,7 @@ export interface NotePickerConfig {
   readonly folder?: string;
   readonly allowUrls: boolean;
   readonly max?: number;
-  onChange(values: string[]): void;
+  readonly onChange: (values: string[]) => void;
 }
 
 /** A note's name for a badge or a row: its basename without ".md"; a link stays whole. */
@@ -71,7 +71,7 @@ export class NotePicker extends CandidatePicker {
       suggestions: config.suggestions,
       vault: new Map(files.map((path): [string, number] => [path, 0])),
       max: config.max,
-      onChange: values => config.onChange(values),
+      onChange: config.onChange,
     });
   }
 }

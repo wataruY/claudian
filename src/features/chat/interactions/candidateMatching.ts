@@ -1,5 +1,3 @@
-import { tagKey } from '@/core/session-tools/obsidianTag';
-
 /** The fields ranking reads; a candidate from the vault, from the suggestions, or both. */
 export interface RankedCandidate {
   readonly value: string;
@@ -20,8 +18,8 @@ const SEPARATORS = new Set(['-', '_', '/']);
 
 /** Subsequence match, case-insensitive; consecutive characters and segment starts score higher. */
 export function fuzzyMatch(query: string, value: string): { score: number; positions: number[] } | undefined {
-  const needle = tagKey(query);
-  const hay = tagKey(value);
+  const needle = query.toLowerCase();
+  const hay = value.toLowerCase();
   const positions: number[] = [];
   let score = 0;
   let from = 0;

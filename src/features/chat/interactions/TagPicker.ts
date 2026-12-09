@@ -12,7 +12,7 @@ export interface TagPickerConfig {
   readonly vaultTags: ReadonlyMap<string, number>;
   readonly allowNew: boolean;
   readonly max?: number;
-  onChange(tags: string[]): void;
+  readonly onChange: (tags: string[]) => void;
 }
 
 /** Tags: the vault's spelling wins over a suggested one, and a tag the vault lacks is added only when `allowNew`. */
@@ -55,7 +55,7 @@ export class TagPicker extends CandidatePicker {
       suggestions: config.suggestions,
       vault: config.vaultTags,
       max: config.max,
-      onChange: tags => config.onChange(tags),
+      onChange: config.onChange,
     });
   }
 }

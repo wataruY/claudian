@@ -64,7 +64,7 @@ export interface CandidatePickerConfig {
   /** The vault's entries by raw value, with the number of notes using each (0 for files). */
   readonly vault: ReadonlyMap<string, number>;
   readonly max?: number;
-  onChange(values: string[]): void;
+  readonly onChange: (values: string[]) => void;
 }
 
 type Row =
@@ -78,7 +78,6 @@ type Row =
  */
 export class CandidatePicker {
   readonly inputEl: HTMLInputElement;
-  readonly #kind: CandidateKind;
   readonly #config: CandidatePickerConfig;
   /** Every entry the picker knows, by key: the vault's spelling wins. */
   readonly #known = new Map<string, CandidateItem>();
@@ -96,7 +95,6 @@ export class CandidatePicker {
 
   constructor(parentEl: HTMLElement, config: CandidatePickerConfig) {
     this.#config = config;
-    this.#kind = config.kind;
     const { kind } = config;
     const base = `claudian-a2ui-tags-${sequence++}`;
     this.#listId = `${base}-list`;
@@ -146,7 +144,7 @@ export class CandidatePicker {
   }
 
   #has(value: string): boolean {
-    return this.#selected.some(chosen => this.#kind.key(chosen) === this.#kind.key(value));
+    return this.#selected.some(chosen => this.#config.kind.key(chosen) === this.#config.kind.key(value));
   }
 
   #note(message: string): void {
@@ -155,12 +153,12 @@ export class CandidatePicker {
 
   /** Adds the entry typed or picked; false (with a note saying why) when it cannot be added. */
   #add(raw: string): boolean {
-    const typed = this.#kind.normalize(raw);
-    const item = this.#known.get(this.#kind.key(typed));
-    const refused = this.#kind.refusal(typed, item);
+    const typed = this.#config.kind.normalize(raw);
+    const item = this.#known.get(this.#config.kind.key(typed));
+    const refused = this.#config.kind.refusal(typed, item);
     if (refused !== undefined) return this.#refuse(refused);
     if (!this.#has(typed)) {
-      if (this.#maxReached()) return this.#refuse(this.#kind.messages.max(this.#config.max ?? 0));
+      if (this.#maxReached()) return this.#refuse(this.#config.kind.messages.max(this.#config.max ?? 0));
       this.#selected.push(item?.value ?? typed);
       this.#config.onChange([...this.#selected]);
     }
@@ -178,7 +176,7 @@ export class CandidatePicker {
   }
 
   #remove(value: string): void {
-    this.#selected = this.#selected.filter(chosen => this.#kind.key(chosen) !== this.#kind.key(value));
+    this.#selected = this.#selected.filter(chosen => this.#config.kind.key(chosen) !== this.#config.kind.key(value));
     this.#config.onChange([...this.#selected]);
     this.#note('');
     this.#render();
@@ -192,7 +190,7 @@ export class CandidatePicker {
     // Keys that confirm an IME composition must not add an entry.
     if (event.isComposing || event.key === 'Process') return;
     const text = this.inputEl.value;
-    if (this.#kind.commitKeys.includes(event.key)) {
+    if (this.#config.kind.commitKeys.includes(event.key)) {
       event.preventDefault();
       if (text.trim() !== '') this.#add(text);
       return;
@@ -252,12 +250,12 @@ export class CandidatePicker {
     this.#boxEl.querySelectorAll('.claudian-a2ui-tag').forEach(el => el.remove());
     this.#boxEl.toggleClass('is-stacked', this.#selected.length >= STACK_AT);
     for (const value of this.#selected) {
-      const item = this.#known.get(this.#kind.key(value));
+      const item = this.#known.get(this.#config.kind.key(value));
       const badgeEl = this.#boxEl.createDiv({ cls: 'claudian-a2ui-tag', attr: item?.reason ? { title: item.reason } : {} });
-      this.#kind.renderName(badgeEl.createSpan(), value, []);
-      this.#kind.renderBadgeMark(badgeEl, item);
+      this.#config.kind.renderName(badgeEl.createSpan(), value, []);
+      this.#config.kind.renderBadgeMark(badgeEl, item);
       const removeEl = badgeEl.createEl('button', {
-        cls: 'claudian-a2ui-tag-remove', text: '×', attr: { type: 'button', tabindex: '-1', 'aria-label': this.#kind.messages.removeLabel(value) },
+        cls: 'claudian-a2ui-tag-remove', text: '×', attr: { type: 'button', tabindex: '-1', 'aria-label': this.#config.kind.messages.removeLabel(value) },
       });
       removeEl.addEventListener('click', (event) => { event.stopPropagation(); this.#remove(value); this.inputEl.focus(); });
       this.#boxEl.insertBefore(badgeEl, this.inputEl); // createDiv appended it; move it ahead of the input
@@ -271,12 +269,12 @@ export class CandidatePicker {
       const rowEl = this.#suggestionsEl.createDiv({
         cls: 'claudian-a2ui-tag-suggestion', attr: { role: 'checkbox', tabindex: '0' },
       });
-      if (this.#kind.refusal(item.value, item) !== undefined) rowEl.setAttribute('aria-disabled', 'true');
+      if (this.#config.kind.refusal(item.value, item) !== undefined) rowEl.setAttribute('aria-disabled', 'true');
       const markEl = rowEl.createSpan({ cls: 'claudian-a2ui-tag-mark', attr: { 'aria-hidden': 'true' } });
       const nameEl = rowEl.createSpan({ cls: 'claudian-a2ui-tag-name' });
-      this.#kind.renderName(nameEl, item.value, []);
-      if (item.recommended) nameEl.createSpan({ cls: 'claudian-a2ui-tag-recommended', text: this.#kind.messages.recommended });
-      this.#kind.renderMeta(rowEl, item);
+      this.#config.kind.renderName(nameEl, item.value, []);
+      if (item.recommended) nameEl.createSpan({ cls: 'claudian-a2ui-tag-recommended', text: this.#config.kind.messages.recommended });
+      this.#config.kind.renderMeta(rowEl, item);
       if (item.reason) rowEl.createDiv({ cls: 'claudian-a2ui-tag-reason', text: item.reason });
       const toggle = () => { if (this.#has(item.value)) this.#remove(item.value); else this.#add(item.value); };
       rowEl.addEventListener('click', toggle);
@@ -311,16 +309,16 @@ export class CandidatePicker {
   }
 
   #buildRows(): Row[] {
-    const query = this.#kind.normalize(this.inputEl.value);
-    const label = this.#kind.createLabel(query);
-    const offerCreate = label !== undefined && query !== '' && !this.#known.has(this.#kind.key(query)) && !this.#has(query);
+    const query = this.#config.kind.normalize(this.inputEl.value);
+    const label = this.#config.kind.createLabel(query);
+    const offerCreate = label !== undefined && query !== '' && !this.#known.has(this.#config.kind.key(query)) && !this.#has(query);
     // An entry that could not be added (a suggestion the vault lacks) is not offered; its suggestion row still says why.
     const candidates = [...this.#known.values()]
-      .filter(candidate => !this.#has(candidate.value) && this.#kind.refusal(candidate.value, candidate) === undefined);
-    const key = (value: string) => this.#kind.key(value);
+      .filter(candidate => !this.#has(candidate.value) && this.#config.kind.refusal(candidate.value, candidate) === undefined);
+    const key = (value: string) => this.#config.kind.key(value);
     const rows: Row[] = rankCandidates(query, candidates, MAX_ROWS - (offerCreate ? 1 : 0), key)
       .map((match): Row => ({ kind: 'item', match }));
-    if (offerCreate) rows.push({ kind: 'create', label, value: query, refused: this.#kind.refusal(query, undefined) });
+    if (offerCreate) rows.push({ kind: 'create', label, value: query, refused: this.#config.kind.refusal(query, undefined) });
     return rows;
   }
 
@@ -336,9 +334,9 @@ export class CandidatePicker {
       if (row.refused !== undefined) rowEl.createDiv({ cls: 'claudian-a2ui-tag-reason', text: row.refused });
     } else {
       const { candidate, positions } = row.match;
-      this.#kind.renderName(nameEl, candidate.value, positions);
-      if (candidate.recommended) nameEl.createSpan({ cls: 'claudian-a2ui-tag-recommended', text: this.#kind.messages.recommended });
-      this.#kind.renderMeta(rowEl, candidate);
+      this.#config.kind.renderName(nameEl, candidate.value, positions);
+      if (candidate.recommended) nameEl.createSpan({ cls: 'claudian-a2ui-tag-recommended', text: this.#config.kind.messages.recommended });
+      this.#config.kind.renderMeta(rowEl, candidate);
       if (candidate.reason) rowEl.createDiv({ cls: 'claudian-a2ui-tag-reason', text: candidate.reason });
     }
     rowEl.addEventListener('click', () => this.#pick(row));
