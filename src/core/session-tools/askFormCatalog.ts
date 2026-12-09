@@ -104,8 +104,7 @@ const TextFieldWithSuggestionsApi: ComponentApi = {
     }).strict(),
 } as ComponentApi;
 
-// Options were open to any key before, so a misspelt flag was dropped without a word. Strict makes it
-// an error the model can fix; `suggested` marks a proposal, which shows a badge and is never checked on its own.
+// A `suggested` option is never preselected.
 const ChoicePickerWithSuggestionsApi: ComponentApi = {
   name: 'ChoicePicker',
   schema: ChoicePickerApi.schema

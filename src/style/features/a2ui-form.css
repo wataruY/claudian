@@ -455,7 +455,6 @@ button.claudian-a2ui-tag-remove:hover {
   display: none;
 }
 
-/* Agent suggestions under a field: a muted label, then each value in the left column, clamped to four lines, and Use on the right. */
 .claudian-a2ui-suggestions-label {
   margin-top: 4px;
   color: var(--text-muted);
