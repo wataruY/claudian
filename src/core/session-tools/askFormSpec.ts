@@ -17,19 +17,56 @@ export interface SessionToolAskFormArgs {
   readonly components: readonly AskFormComponent[];
   /** Initial data model; nested objects are addressed by JSON Pointer bindings such as "/user/name". */
   readonly data?: Readonly<Record<string, unknown>>;
+  /** Whether the user may ask the agent from the open form; the form then answers with `request`. */
+  readonly allowRequests?: boolean;
 }
 
 export type SessionToolAskFormResult =
   | { readonly status: 'submitted'; readonly values: Readonly<Record<string, unknown>> }
-  | { readonly status: 'cancelled' };
+  | { readonly status: 'cancelled' }
+  /** The user asked the agent; the form stays open and waits for a continuation call with `formId`. */
+  | { readonly status: 'request'; readonly formId: string; readonly request: string; readonly values: Readonly<Record<string, unknown>> };
+
+/**
+ * A call that continues an open form by its `formId`, with no components. `input` holds every other
+ * argument; it is checked against the open form, not here, so one report can name all its problems.
+ */
+export interface SessionToolAskFormContinuation {
+  readonly formId: string;
+  readonly input: Readonly<Record<string, unknown>>;
+}
+
+export type SessionToolAskFormCall = SessionToolAskFormArgs | SessionToolAskFormContinuation;
 
 export type AskFormDecodeResult =
   | { readonly ok: true; readonly args: SessionToolAskFormArgs }
   | { readonly ok: false; readonly error: string };
 
+export type AskFormCallDecodeResult =
+  | { readonly ok: true; readonly call: SessionToolAskFormCall }
+  | { readonly ok: false; readonly error: string };
+
 export const ASK_FORM_MAX_COMPONENTS = 60;
 
-const ARG_KEYS = ['title', 'components', 'data'] as const;
+const ARG_KEYS = ['title', 'components', 'data', 'allowRequests'] as const;
+
+/** Keys only a continuation takes; a new form drops them when a harness sends them as null. */
+const CONTINUATION_KEYS: readonly string[] = ['formId', 'update', 'reply'];
+
+/**
+ * A new form when `formId` is absent, a continuation otherwise. Null counts as absent, so a harness
+ * that sends null for every optional key gets the same decoding as one that omits them.
+ */
+export function decodeAskFormCall(record: Record<string, unknown>): AskFormCallDecodeResult {
+  const formId = record.formId ?? undefined;
+  if (formId !== undefined) {
+    if (typeof formId !== 'string' || formId.trim() === '') return fail('"formId" must be a non-empty string.');
+    return { ok: true, call: { formId, input: Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'formId')) } };
+  }
+  const newForm = Object.fromEntries(Object.entries(record).filter(([key, value]) => value !== null || !CONTINUATION_KEYS.includes(key)));
+  const decoded = decodeAskFormArgs(newForm);
+  return decoded.ok ? { ok: true, call: decoded.args } : decoded;
+}
 
 export function decodeAskFormArgs(record: Record<string, unknown>): AskFormDecodeResult {
   const unexpected = Object.keys(record).find(key => !(ARG_KEYS as readonly string[]).includes(key));
@@ -39,6 +76,10 @@ export function decodeAskFormArgs(record: Record<string, unknown>): AskFormDecod
   const title = record.title ?? undefined;
   if (title !== undefined && (typeof title !== 'string' || title.trim() === '')) {
     return fail('"title" must be a non-empty string.');
+  }
+  const allowRequests = record.allowRequests ?? undefined;
+  if (allowRequests !== undefined && typeof allowRequests !== 'boolean') {
+    return fail('"allowRequests" must be a boolean.');
   }
   const { components: rawComponents } = record;
   if (!Array.isArray(rawComponents)) return fail('"components" must be an array of components.');
@@ -63,6 +104,7 @@ export function decodeAskFormArgs(record: Record<string, unknown>): AskFormDecod
     ...(title !== undefined ? { title } : {}),
     components: components as AskFormComponent[],
     ...(data !== undefined ? { data: data as Record<string, unknown> } : {}),
+    ...(allowRequests !== undefined ? { allowRequests } : {}),
   };
   const surface = createAskFormSurface(args);
   if (!surface.ok) return fail(surface.error);
@@ -200,7 +242,7 @@ function missingRoot(entries: readonly Entry[]): string[] {
     : ['no component has id "root"; exactly one component must be the root.'];
 }
 
-function formatProblems(problems: readonly string[]): string {
+export function formatProblems(problems: readonly string[]): string {
   const noun = problems.length === 1 ? 'problem' : 'problems';
   const lines = problems.map((problem, index) => `${index + 1}. ${problem}`);
   return [`${problems.length} ${noun} in the form:`, ...lines].join('\n');

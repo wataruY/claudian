@@ -185,12 +185,14 @@ describe('Pi session tools through the generated extension', () => {
     await unbound.drained;
     await session.dispose();
     await createSession();
-    expect(await kernel.request('fixture_tools')).toMatchObject({ tools: [
+    const { tools } = await kernel.request('fixture_tools') as { tools: { name: string; parameters: object }[] };
+    expect(tools).toMatchObject([
       { name: 'claudian_list_destinations', parameters: { type: 'object', properties: {} } },
       { name: 'claudian_send_message', parameters: { properties: expect.objectContaining({ text: expect.anything(), mode: expect.anything() }) } },
       { name: 'claudian_read_session', parameters: { required: ['sessionId'] } },
-      { name: 'claudian_ask_user_form', parameters: { required: ['components'] } },
-    ] });
+      { name: 'claudian_ask_user_form', parameters: { properties: expect.objectContaining({ formId: expect.anything() }) } },
+    ]);
+    expect(tools.find(tool => tool.name === 'claudian_ask_user_form')?.parameters).not.toHaveProperty('required');
     const { drained } = await openRun();
     expect(await kernel.request('fixture_tool', { name: 'claudian_list_destinations', toolCallId: 'list', args: {} }))
       .toMatchObject({ isError: false, content: [{ text: '{"sessions":[]}' }] });

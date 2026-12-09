@@ -1,5 +1,5 @@
 import type {
-  SessionToolAskFormArgs,
+  SessionToolAskFormCall,
   SessionToolAskFormResult,
   SessionToolDestinations,
   SessionToolListDestinationsArgs,
@@ -27,7 +27,7 @@ export interface ProviderSessionToolPort {
    * part of `signal` that is the harness giving up on the call; the form then stays open and
    * delivers the answer as a new user message. Any other abort of `signal` cancels the form.
    */
-  askForm(args: SessionToolAskFormArgs, signal: AbortSignal, nativeCancel?: AbortSignal): Promise<SessionToolAskFormResult>;
+  askForm(args: SessionToolAskFormCall, signal: AbortSignal, nativeCancel?: AbortSignal): Promise<SessionToolAskFormResult>;
 }
 
 /** Session tools are callable only under the default request policy, whatever the native approval mode. */

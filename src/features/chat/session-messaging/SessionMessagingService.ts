@@ -6,7 +6,7 @@ import {
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import type { ProviderId } from '@/core/providers/types';
 import type {
-  SessionToolAskFormArgs,
+  SessionToolAskFormCall,
   SessionToolAskFormResult,
   SessionToolDestinations,
   SessionToolListDestinationsArgs,
@@ -133,11 +133,12 @@ export class SessionMessagingService {
   /** Shows the form in the caller's live conversation and waits for the user. */
   private askForm(
     conversationId: string,
-    args: SessionToolAskFormArgs,
+    args: SessionToolAskFormCall,
     signal: AbortSignal,
     nativeCancel: AbortSignal | undefined,
     lifetime: AbortSignal,
   ): Promise<SessionToolAskFormResult> {
+    if ('formId' in args) return Promise.reject(new Error(`No open form "${args.formId}".`));
     const model = this.liveModel(conversationId);
     if (!model) return Promise.reject(new Error('This session is not open in a chat view, so the user cannot be asked. Ask in your reply instead.'));
     // A form the harness gave up on still delivers its answer, as the next message of this session.

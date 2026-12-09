@@ -7,9 +7,9 @@ import {
   TOOL_CLAUDIAN_SEND_MESSAGE,
 } from '@/core/tools/toolNames';
 
-import { decodeAskFormArgs, type SessionToolAskFormArgs } from './askFormSpec';
+import { decodeAskFormCall, type SessionToolAskFormCall } from './askFormSpec';
 
-export type { SessionToolAskFormArgs, SessionToolAskFormResult } from './askFormSpec';
+export type { SessionToolAskFormArgs, SessionToolAskFormCall, SessionToolAskFormContinuation, SessionToolAskFormResult } from './askFormSpec';
 
 export type SessionToolSessionStatus = 'idle' | 'running' | 'awaiting-user';
 
@@ -136,7 +136,7 @@ export type SessionToolCall =
   | { readonly tool: typeof TOOL_CLAUDIAN_LIST_DESTINATIONS; readonly args: SessionToolListDestinationsArgs }
   | { readonly tool: typeof TOOL_CLAUDIAN_SEND_MESSAGE; readonly args: SessionToolSendMessageArgs }
   | { readonly tool: typeof TOOL_CLAUDIAN_READ_SESSION; readonly args: SessionToolReadSessionArgs }
-  | { readonly tool: typeof TOOL_CLAUDIAN_ASK_USER_FORM; readonly args: SessionToolAskFormArgs };
+  | { readonly tool: typeof TOOL_CLAUDIAN_ASK_USER_FORM; readonly args: SessionToolAskFormCall };
 
 export type SessionToolCallDecodeResult =
   | { readonly ok: true; readonly call: SessionToolCall }
@@ -276,11 +276,27 @@ const ASK_FORM_PROPERTIES = {
     type: 'object',
     description: 'Optional initial data model, an object that bindings address by path ("/user/name" is data.user.name). Value type must match the bound input.',
   },
+  allowRequests: {
+    type: 'boolean',
+    description: 'Let the user ask you from the open form (needs the form\'s late-answer channel). Defaults to false.',
+  },
+  formId: {
+    type: 'string',
+    description: 'Continuation only: the formId of a form that returned status "request". Send it without components.',
+  },
+  update: {
+    type: 'array',
+    description: 'Continuation only: changes to the open form as [{id, ...}], limited to suggestions, descriptions and text.',
+  },
+  reply: {
+    type: 'string',
+    description: 'Continuation only: Markdown shown in the form near its ask box, replacing the previous reply.',
+  },
 } as const satisfies Record<string, SessionToolProperty>;
 
 const ASK_FORM_DESCRIPTION = [
   'Ask the user for input in an inline form; prefer it over AskUserQuestion.',
-  'It blocks until submit or cancel; on a timeout or harness cancel, end the turn: the answer arrives later as <form_response>.',
+  'It blocks until submit, cancel or a request; on a timeout or harness cancel, end the turn: the answer arrives later as <form_response>.',
   'Build a flat "components" list of {id, component, ...props}; exactly one has id "root"; containers name children by id.',
   'Column/Row {children: [ids], justify?, align?};',
   'Card {child: id};',
@@ -304,6 +320,7 @@ const ASK_FORM_DESCRIPTION = [
   'Submit and Cancel are built in.',
   'At most 60 components; a List template counts once; errors list every problem.',
   'Returns {status: "submitted", values} (every bound key) or {status: "cancelled"}.',
+  'allowRequests: true lets the user ask you mid-form; you get {status:"request", formId, request, values}; reply by calling with {formId, update?, reply?} (only suggestions, descriptions, text) to keep waiting.',
 ].join(' ');
 
 export const SESSION_TOOL_SPECS: readonly SessionToolSpec[] = [
@@ -360,7 +377,6 @@ export const SESSION_TOOL_SPECS: readonly SessionToolSpec[] = [
     inputSchema: {
       type: 'object',
       properties: ASK_FORM_PROPERTIES,
-      required: ['components'],
       additionalProperties: false,
     },
   },
@@ -376,8 +392,8 @@ export function decodeSessionToolCall(name: string, args: unknown): SessionToolC
   }
   const record = input as Record<string, unknown>;
   if (name === TOOL_CLAUDIAN_ASK_USER_FORM) {
-    const decoded = decodeAskFormArgs(record);
-    return decoded.ok ? { ok: true, call: { tool: name, args: decoded.args } } : decoded;
+    const decoded = decodeAskFormCall(record);
+    return decoded.ok ? { ok: true, call: { tool: name, args: decoded.call } } : decoded;
   }
   const properties = name === TOOL_CLAUDIAN_SEND_MESSAGE ? SEND_MESSAGE_PROPERTIES
     : name === TOOL_CLAUDIAN_READ_SESSION ? READ_SESSION_PROPERTIES : LIST_DESTINATIONS_PROPERTIES;

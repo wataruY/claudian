@@ -42,7 +42,7 @@ describe('claudian_ask_user_form decoding', () => {
   it('is registered as a session tool with a compact description', () => {
     const spec = SESSION_TOOL_SPECS.find(item => item.name === TOOL)!;
     expect(spec).toBeDefined();
-    expect(spec.inputSchema.required).toEqual(['components']);
+    expect(spec.inputSchema.required).toBeUndefined();
     expect(spec.description.length).toBeLessThan(2800);
     expect(spec.description).toContain('root');
     expect(spec.description).toContain('TagPicker');
@@ -732,5 +732,38 @@ describe('claudian_ask_user_form List', () => {
       { id: 'body', component: 'TextField', label: 'Body', value: { path: 'body' }, variant: 'longText' },
     ]));
     expect(result.ok).toBe(true);
+  });
+});
+
+describe('claudian_ask_user_form allowRequests and continuation calls', () => {
+  it('documents the request contract within the description cap', () => {
+    const spec = SESSION_TOOL_SPECS.find(item => item.name === TOOL)!;
+    expect(spec.description).toContain('allowRequests: true lets the user ask you mid-form');
+    expect(spec.description).toContain('{status:"request", formId, request, values}');
+    expect(spec.description).toContain('{formId, update?, reply?}');
+    expect(spec.description.length).toBeLessThan(2800);
+    expect(Object.keys(spec.inputSchema.properties)).toEqual(expect.arrayContaining(['allowRequests', 'formId', 'update', 'reply']));
+  });
+
+  it('accepts allowRequests on a new form and rejects a non-boolean', () => {
+    expect(decode({ ...validForm(), allowRequests: true })).toEqual({ ok: true, call: { tool: TOOL, args: expect.objectContaining({ allowRequests: true }) } });
+    expect(errorOf({ ...validForm(), allowRequests: 'yes' })).toContain('"allowRequests" must be a boolean.');
+  });
+
+  it('decodes a continuation by formId, with no components', () => {
+    expect(decode({ formId: 'form:1', update: [{ id: 'name', suggestions: [{ value: 'orca' }] }], reply: 'Added one.' })).toEqual({
+      ok: true,
+      call: { tool: TOOL, args: { formId: 'form:1', input: { update: [{ id: 'name', suggestions: [{ value: 'orca' }] }], reply: 'Added one.' } } },
+    });
+  });
+
+  it('treats null as omitted on both paths, as harnesses that send nulls for absent optionals do', () => {
+    expect(decode({ ...validForm(), formId: null, update: null, reply: null, allowRequests: null }).ok).toBe(true);
+    expect(decode({ formId: 'form:1', components: null, update: null, reply: null, allowRequests: null }).ok).toBe(true);
+  });
+
+  it('rejects a formId that is empty or not a string', () => {
+    expect(errorOf({ formId: '  ' })).toBe('"formId" must be a non-empty string.');
+    expect(errorOf({ formId: 3 })).toBe('"formId" must be a non-empty string.');
   });
 });
