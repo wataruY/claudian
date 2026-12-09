@@ -178,8 +178,8 @@ export function unsupportedProblems(components: readonly CheckedComponent[]): st
     if (emptyValue(component) !== undefined) {
       const path = bindingPath(component);
       if (typeof component.id === 'string' && inTemplate.has(component.id)) {
-        if (path === undefined) problems.push(`${label}: "value" must be a binding like {"path": "name"}, relative to its List row.`);
-      } else if (path === undefined || path === '/') {
+        if (path === undefined || path === '') problems.push(`${label}: "value" must be a binding like {"path": "name"}, relative to its List row.`);
+      } else if (path === undefined || path === '' || path === '/') {
         problems.push(`${label}: "value" must be a binding like {"path": "/key"} below the root, so the answer reaches the data model.`);
       }
     }

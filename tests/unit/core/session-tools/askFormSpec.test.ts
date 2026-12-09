@@ -499,6 +499,15 @@ describe('claudian_ask_user_form List', () => {
     expect(errorOf({ ...nested, data: { memo: { atoms: [null] } } })).toContain('"/memo/atoms/0" is not an object');
   });
 
+  it('rejects an empty path, which would make typing replace the whole row or the whole data', () => {
+    expect(errorOf(listOf({}, [{ id: 'row', component: 'TextField', label: 'Type', value: { path: '' } }])))
+      .toContain('"value" must be a binding like {"path": "name"}, relative to its List row.');
+    expect(errorOf(withComponents([
+      { id: 'root', component: 'Column', children: ['type'] },
+      { id: 'type', component: 'TextField', label: 'Type', value: { path: '' } },
+    ]))).toContain('"value" must be a binding like {"path": "/key"} below the root');
+  });
+
   it('lets a Column hold a List and a fixed Column hold template-free rows', () => {
     const result = decode(withComponents([
       { id: 'root', component: 'Column', children: ['intro', 'atoms'] },
