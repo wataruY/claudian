@@ -31,6 +31,19 @@ describe('A2UI form List rows', () => {
     expect(form.values()).toEqual({ atoms: [{ type: 'Decision', detail: { note: '' }, level: 2 }] });
   });
 
+  it('pads an array from the data up to min with empty rows, after its own rows', () => {
+    expect(surfaceOf({ atoms: [] }, { min: 1 }).values()).toEqual({
+      atoms: [{ type: '', detail: { note: '' }, level: 2 }],
+    });
+    expect(surfaceOf({ atoms: [{ type: 'Decision', detail: { note: 'keep' }, level: 7 }] }, { min: 3 }).values()).toEqual({
+      atoms: [
+        { type: 'Decision', detail: { note: 'keep' }, level: 7 },
+        { type: '', detail: { note: '' }, level: 2 },
+        { type: '', detail: { note: '' }, level: 2 },
+      ],
+    });
+  });
+
   it('adds a row that starts empty and never copies another row or the data', () => {
     const form = surfaceOf({ atoms: [{ type: 'Decision', detail: { note: 'keep' }, level: 7 }] });
     expect(form.addRow('root')).toBe(true);

@@ -328,7 +328,7 @@ function getRelative(source: Record<string, unknown>, path: string): unknown {
   return node;
 }
 
-/** Creates each List's rows: `min` empty rows when the data has no array there, and empty values for keys the data's rows lack. */
+/** Creates each List's rows: `min` empty rows when the data has no array there, empty rows after the data's own up to `min`, and empty values for keys the data's rows lack. */
 function seedLists(surface: SurfaceModel<ComponentApi>, lists: ReadonlyMap<string, ListPlan>): void {
   for (const plan of lists.values()) {
     const rows = surface.dataModel.get<unknown>(plan.path);
@@ -337,7 +337,7 @@ function seedLists(surface: SurfaceModel<ComponentApi>, lists: ReadonlyMap<strin
       continue;
     }
     if (!Array.isArray(rows)) continue;
-    let changed = false;
+    let changed = rows.length < plan.min;
     const filled = rows.map((row: unknown) => {
       if (!isRecord(row)) return row;
       const copy = structuredClone(row);
@@ -348,6 +348,7 @@ function seedLists(surface: SurfaceModel<ComponentApi>, lists: ReadonlyMap<strin
       }
       return copy;
     });
+    while (filled.length < plan.min) filled.push(emptyRow(plan.rowInputs));
     if (changed) surface.dataModel.set(plan.path, filled);
   }
 }
