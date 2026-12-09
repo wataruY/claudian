@@ -229,6 +229,56 @@ describe('claudian_ask_user_form decoding', () => {
     });
   });
 
+  describe('number TextField', () => {
+    const number = (extra: Record<string, unknown> = {}, data?: Record<string, unknown>) => ({
+      ...withComponents([{ id: 'root', component: 'TextField', label: 'Count', variant: 'number', value: { path: '/n' }, ...extra }]),
+      ...(data ? { data } : {}),
+    });
+
+    it.each([
+      ['an integer', '12'],
+      ['a negative decimal', '-3.5'],
+      ['an exponent', '1e3'],
+      ['a fraction without a leading digit', '.5'],
+      ['an upper-case exponent with a sign', '2E-4'],
+      ['the empty value', ''],
+      ['a number', 7],
+    ])('accepts initial data that is %s, which an input keeps', (_label, value) => {
+      expect(decode(number({}, { n: value })).ok).toBe(true);
+    });
+
+    it.each([
+      ['prose', 'about 5'],
+      ['a trailing point', '5.'],
+      ['a leading plus', '+5'],
+      ['a space', ' 5'],
+      ['a thousands separator', '1,000'],
+      ['a word the number grammar lacks', 'Infinity'],
+      ['a boolean', true],
+    ])('rejects initial data that is %s, which the input drops', (_label, value) => {
+      expect(errorOf(number({}, { n: value }))).toContain(`Component "root" (TextField): initial value ${JSON.stringify(value)} is not a number`);
+    });
+
+    it('rejects a suggestion the input would drop, and names the value', () => {
+      expect(errorOf(number({ suggestions: [{ value: 'about 5' }] })))
+        .toContain('Component "root" (TextField): suggestion "about 5" is not a number');
+    });
+
+    it('accepts a numeric suggestion', () => {
+      expect(decode(number({ suggestions: [{ value: '5' }] })).ok).toBe(true);
+    });
+
+    it('checks each List row against the row-relative binding, and names the row', () => {
+      const result = errorOf(withComponents([
+        { id: 'root', component: 'List', children: { componentId: 'row', path: '/atoms' } },
+        { id: 'row', component: 'Column', children: ['level'] },
+        { id: 'level', component: 'TextField', label: 'Level', variant: 'number', value: { path: 'detail/level' } },
+      ], { data: { atoms: [{ detail: { level: '3' } }, { detail: { level: 'high' } }] } }));
+      expect(result).toContain('Component "level" (TextField) at "/atoms/1": initial value "high" is not a number');
+      expect(result).not.toContain('/atoms/0');
+    });
+  });
+
   describe('NotePicker', () => {
     const notes = (extra: Record<string, unknown> = {}) => withComponents([
       { id: 'root', component: 'NotePicker', label: 'Sources', value: { path: '/sources' }, ...extra },
