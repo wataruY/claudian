@@ -243,6 +243,40 @@ function checks(page) {
       assert.deepEqual(result, { status: 'submitted', values: { atoms: [{ type: 'Finding' }] } });
       return result;
     },
+    async 'a field suggestion stays out of the field until Use writes it in with a real click'() {
+      await ask({ title: 'Suggest', components: [
+        { id: 'root', component: 'TextField', label: 'Summary', variant: 'longText', value: { path: '/summary' },
+          suggestions: [{ value: 'Line one\nLine two', description: 'Covers both points' }] },
+      ] });
+      const shown = await page.eval(`return { value: document.querySelector('.claudian-a2ui-input').value,
+        suggestion: document.querySelector('.claudian-a2ui-suggestion-value').textContent, reason: document.querySelector('.claudian-a2ui-suggestion-reason').textContent };`);
+      assert.deepEqual(shown, { value: '', suggestion: 'Line one\nLine two', reason: 'Covers both points' });
+      await page.screenshot('suggestion');
+      await page.click('.claudian-a2ui-suggestion-use');
+      assert.equal(await page.eval(`return document.querySelector('.claudian-a2ui-input').value`), 'Line one\nLine two');
+      assert.equal(await page.eval(`return document.activeElement === document.querySelector('.claudian-a2ui-input')`), true, 'Use focuses the field');
+      await page.click('.claudian-a2ui-form-button.mod-cta');
+      await page.until('__e2e.result', 'submit result');
+      const result = await page.eval('return __e2e.result');
+      assert.deepEqual(result, { status: 'submitted', values: { summary: 'Line one\nLine two' } });
+      return result;
+    },
+    async 'a suggested option is badged and unchecked until a real click chooses it'() {
+      await ask({ title: 'Env', components: [
+        { id: 'root', component: 'ChoicePicker', label: 'Environment', value: { path: '/env' }, options: [
+          { label: 'Staging', value: 'staging', description: 'Safe default', suggested: true }, { label: 'Prod', value: 'prod', description: 'Live traffic' }] },
+      ] });
+      const before = await page.eval(`return { checked: [...document.querySelectorAll('.claudian-a2ui-option-card input')].map(i => i.checked),
+        badges: document.querySelectorAll('.claudian-a2ui-suggested-badge').length };`);
+      assert.deepEqual(before, { checked: [false, false], badges: 1 });
+      await page.screenshot('suggested-option');
+      await page.click('.claudian-a2ui-option-card', 0);
+      await page.click('.claudian-a2ui-form-button.mod-cta');
+      await page.until('__e2e.result', 'submit result');
+      const result = await page.eval('return __e2e.result');
+      assert.deepEqual(result, { status: 'submitted', values: { env: ['staging'] } });
+      return result;
+    },
     async 'escape closes the tag list first, then cancels the form'() {
       await ask({ title: 'Escape', components: [{ id: 'root', component: 'TagPicker', value: { path: '/tags' } }] });
       await page.eval(`__e2e.focusView(); document.querySelector('.claudian-a2ui-tags input').focus()`);
