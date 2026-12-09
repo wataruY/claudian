@@ -241,6 +241,7 @@ describe('claudian_ask_user_form decoding', () => {
       ['an exponent', '1e3'],
       ['a fraction without a leading digit', '.5'],
       ['an upper-case exponent with a sign', '2E-4'],
+      ['the largest exponent a double holds', '1e308'],
       ['the empty value', ''],
       ['a number', 7],
     ])('accepts initial data that is %s, which an input keeps', (_label, value) => {
@@ -254,6 +255,7 @@ describe('claudian_ask_user_form decoding', () => {
       ['a space', ' 5'],
       ['a thousands separator', '1,000'],
       ['a word the number grammar lacks', 'Infinity'],
+      ['an exponent past the largest double', '1e309'],
       ['a boolean', true],
     ])('rejects initial data that is %s, which the input drops', (_label, value) => {
       expect(errorOf(number({}, { n: value }))).toContain(`Component "root" (TextField): initial value ${JSON.stringify(value)} is not a number`);
