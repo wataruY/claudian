@@ -170,6 +170,22 @@ describe('NotePicker', () => {
     expect(input.value).toBe('');
   });
 
+  it('marks an initial value the vault lacks, and submits it as the data gave it', async () => {
+    const { region, result } = open(form({ suggestions: [] }, { sources: ['records/gone.md', 'records/rec-agent-view.md'] }));
+    const badge = (name: string) => [...region.querySelectorAll('.claudian-a2ui-tag')].find(el => shownName(el.firstElementChild!) === name)!;
+    expect(badge('gone').querySelector('.claudian-a2ui-note-missing')?.textContent).toBe(t('chat.form.notes.missing'));
+    expect(badge('rec-agent-view').querySelector('.claudian-a2ui-note-missing')).toBeNull();
+
+    submit(region);
+    await expect(result).resolves.toEqual({ status: 'submitted', values: { sources: ['records/gone.md', 'records/rec-agent-view.md'] } });
+  });
+
+  it('does not mark an initial value without a host, because the vault is unknown', () => {
+    const { region } = open(form({ suggestions: [] }, { sources: ['records/gone.md'] }), null);
+    expect(badges(region)).toEqual(['gone']);
+    expect(region.querySelector('.claudian-a2ui-tag .claudian-a2ui-note-missing')).toBeNull();
+  });
+
   it('offers no completion without a host, and shows the suggestion as missing because the vault files are unknown', () => {
     const { region, input } = open(form(), null);
     type(input, 'rec');
