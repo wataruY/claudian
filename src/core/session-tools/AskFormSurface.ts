@@ -5,8 +5,9 @@ import type { SurfaceModel } from '@a2ui/web_core/state';
 import { PayloadValidator } from '@a2ui/web_core/validation';
 
 import { isSafeRegex } from '../../../node_modules/@a2ui/web_core/src/v0_9/basic_catalog/functions/safe_regex.js';
-import { ASK_FORM_CATALOG_ID, getAskFormCatalog } from './askFormCatalog';
-import type { SessionToolAskFormArgs } from './askFormSpec';
+import { ASK_FORM_CATALOG_ID, getAskFormCatalog, LIST_MAX_ROWS } from './askFormCatalog';
+import { isRecord, listTemplateId, subtreeIds, templateMemberIds } from './askFormLists';
+import type { AskFormComponent, SessionToolAskFormArgs } from './askFormSpec';
 import { isValidTag, normalizeTag, tagKey } from './obsidianTag';
 
 const SURFACE_ID = 'form';
@@ -18,6 +19,21 @@ export type AskFormSurfaceResult =
   | { readonly ok: true; readonly form: AskFormSurface }
   | { readonly ok: false; readonly error: string };
 
+/** A List as the surface runs it: where its rows live, how many they may be, and what an empty row holds. */
+interface ListPlan {
+  readonly path: string;
+  readonly min: number;
+  readonly max: number;
+  /** Each input of the template: its path relative to the row, and the value a new row starts with. */
+  readonly rowInputs: readonly { readonly path: string; readonly empty: unknown }[];
+}
+
+/** How many rows a List may hold; the renderer reads these instead of recomputing the defaults. */
+export interface ListLimits {
+  readonly min: number;
+  readonly max: number;
+}
+
 /**
  * One form's A2UI surface: web_core owns the components, the data model and the checks. The
  * session keeps it for the life of the request so a re-mounted view continues from the same data.
@@ -26,7 +42,39 @@ export class AskFormSurface {
   constructor(
     private readonly processor: MessageProcessor,
     private readonly surface: SurfaceModel<ComponentApi>,
+    private readonly lists: ReadonlyMap<string, ListPlan>,
   ) {}
+
+  /** The rows a List may hold, or undefined when the id is not a List. */
+  listLimits(listId: string): ListLimits | undefined {
+    const plan = this.lists.get(listId);
+    return plan && { min: plan.min, max: plan.max };
+  }
+
+  /** Appends a row that holds each template input's empty value, never another row's or the data's. False at the maximum. */
+  addRow(listId: string): boolean {
+    const plan = this.lists.get(listId);
+    if (!plan) return false;
+    const rows = this.#rows(plan);
+    if (rows.length >= plan.max) return false;
+    this.surface.dataModel.set(plan.path, [...rows, emptyRow(plan.rowInputs)]);
+    return true;
+  }
+
+  /** Drops the row at `index`. False when it does not exist or the List is at its minimum. */
+  removeRow(listId: string, index: number): boolean {
+    const plan = this.lists.get(listId);
+    if (!plan) return false;
+    const rows = this.#rows(plan);
+    if (!Number.isInteger(index) || index < 0 || index >= rows.length || rows.length <= plan.min) return false;
+    this.surface.dataModel.set(plan.path, rows.filter((_, position) => position !== index));
+    return true;
+  }
+
+  #rows(plan: ListPlan): unknown[] {
+    const rows = this.surface.dataModel.get<unknown>(plan.path);
+    return Array.isArray(rows) ? rows : [];
+  }
 
   /** The component's type name, or undefined when the id is unknown. */
   componentType(id: string): string | undefined {
@@ -87,8 +135,12 @@ export function createAskFormSurface(args: SessionToolAskFormArgs): AskFormSurfa
       ...(args.data ? [{ version: 'v0.9' as const, updateDataModel: { surfaceId: SURFACE_ID, path: '/', value: args.data } }] : []),
     ]);
     const surface = processor.getSurface(SURFACE_ID)!;
+    const lists = listPlans(args.components);
+    const notArray = notArrayProblem(surface, lists);
+    if (notArray) throw new Error(notArray);
     seedInputs(surface, args);
-    return { ok: true, form: new AskFormSurface(processor, surface) };
+    seedLists(surface, lists);
+    return { ok: true, form: new AskFormSurface(processor, surface, lists) };
   } catch (error) {
     processor.dispose();
     return { ok: false, error: explain(error) };
@@ -116,6 +168,7 @@ function bindingPath(component: Readonly<Record<string, unknown>>): string | und
 
 /** Rules web_core accepts but this renderer cannot honour, every instance of each. */
 export function unsupportedProblems(components: readonly CheckedComponent[]): string[] {
+  const inTemplate = templateMemberIds(components.map(({ component }) => component));
   return components.flatMap(({ name, component }) => {
     const label = `Component "${name}" (${String(component.component)})`;
     const problems: string[] = [];
@@ -124,7 +177,9 @@ export function unsupportedProblems(components: readonly CheckedComponent[]): st
     }
     if (emptyValue(component) !== undefined) {
       const path = bindingPath(component);
-      if (path === undefined || path === '/') {
+      if (typeof component.id === 'string' && inTemplate.has(component.id)) {
+        if (path === undefined) problems.push(`${label}: "value" must be a binding like {"path": "name"}, relative to its List row.`);
+      } else if (path === undefined || path === '/') {
         problems.push(`${label}: "value" must be a binding like {"path": "/key"} below the root, so the answer reaches the data model.`);
       }
     }
@@ -186,6 +241,89 @@ function seedInputs(surface: SurfaceModel<ComponentApi>, args: SessionToolAskFor
     const empty = emptyValue(component);
     if (!path?.startsWith('/') || empty === undefined || surface.dataModel.get(path) !== undefined) continue;
     surface.dataModel.set(path, empty);
+  }
+}
+
+/** Each List's template, read from the components: the row path, the bounds and the inputs a row holds. */
+function listPlans(components: readonly AskFormComponent[]): Map<string, ListPlan> {
+  const plans = new Map<string, ListPlan>();
+  for (const list of components) {
+    const templateId = listTemplateId(list);
+    if (templateId === undefined) continue;
+    const { path } = list.children as { path: string };
+    const members = subtreeIds(components, templateId);
+    const rowInputs = components.flatMap((component) => {
+      const empty = emptyValue(component);
+      const rowPath = bindingPath(component);
+      return members.has(component.id) && empty !== undefined && rowPath !== undefined ? [{ path: rowPath, empty }] : [];
+    });
+    plans.set(list.id, {
+      path,
+      min: typeof list.min === 'number' ? list.min : 0,
+      max: typeof list.max === 'number' ? list.max : LIST_MAX_ROWS,
+      rowInputs,
+    });
+  }
+  return plans;
+}
+
+/** A List reads its rows from an array; the agent's data may not put anything else there. */
+function notArrayProblem(surface: SurfaceModel<ComponentApi>, lists: ReadonlyMap<string, ListPlan>): string | undefined {
+  for (const plan of lists.values()) {
+    const rows = surface.dataModel.get<unknown>(plan.path);
+    if (rows !== undefined && !Array.isArray(rows)) return `"${plan.path}" holds a value that is not an array, but a List reads its rows from an array there.`;
+  }
+  return undefined;
+}
+
+/** A row holding each input's empty value; nested relative paths such as "a/b" make nested objects. */
+function emptyRow(rowInputs: readonly { readonly path: string; readonly empty: unknown }[]): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  for (const { path, empty } of rowInputs) setRelative(row, path, structuredClone(empty));
+  return row;
+}
+
+function setRelative(target: Record<string, unknown>, path: string, value: unknown): void {
+  const steps = path.split('/');
+  const last = steps.pop()!;
+  let node = target;
+  for (const step of steps) {
+    if (!isRecord(node[step])) node[step] = {};
+    node = node[step] as Record<string, unknown>;
+  }
+  node[last] = value;
+}
+
+function getRelative(source: Record<string, unknown>, path: string): unknown {
+  let node: unknown = source;
+  for (const step of path.split('/')) {
+    if (!isRecord(node)) return undefined;
+    node = node[step];
+  }
+  return node;
+}
+
+/** Creates each List's rows: `min` empty rows when the data has no array there, and empty values for keys the data's rows lack. */
+function seedLists(surface: SurfaceModel<ComponentApi>, lists: ReadonlyMap<string, ListPlan>): void {
+  for (const plan of lists.values()) {
+    const rows = surface.dataModel.get<unknown>(plan.path);
+    if (rows === undefined) {
+      surface.dataModel.set(plan.path, Array.from({ length: plan.min }, () => emptyRow(plan.rowInputs)));
+      continue;
+    }
+    if (!Array.isArray(rows)) continue;
+    let changed = false;
+    const filled = rows.map((row: unknown) => {
+      if (!isRecord(row)) return row;
+      const copy = structuredClone(row);
+      for (const { path, empty } of plan.rowInputs) {
+        if (getRelative(copy, path) !== undefined) continue;
+        setRelative(copy, path, structuredClone(empty));
+        changed = true;
+      }
+      return copy;
+    });
+    if (changed) surface.dataModel.set(plan.path, filled);
   }
 }
 
