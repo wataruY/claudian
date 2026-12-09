@@ -625,4 +625,54 @@ describe('A2UI form List rows', () => {
 
     await expect(result).resolves.toEqual({ status: 'submitted', values: { atoms: [] } });
   });
+
+  describe('keeps the rows it does not change', () => {
+    const withTags = (): SessionToolAskFormArgs => ({
+      title: 'Atoms',
+      components: [
+        { id: 'root', component: 'Column', children: ['atoms'] },
+        { id: 'atoms', component: 'List', addLabel: 'Add an Atom', children: { componentId: 'row', path: '/atoms' } },
+        { id: 'row', component: 'Column', children: ['type', 'tags'] },
+        {
+          id: 'type', component: 'TextField', label: 'Type', value: { path: 'type' },
+          checks: [{ condition: { call: 'required', args: { value: { path: 'type' } } }, message: 'Type is required' }],
+        },
+        { id: 'tags', component: 'TagPicker', label: 'Tags', value: { path: 'tags' } },
+      ],
+    });
+    const types = (region: HTMLElement) => within(region).queryAllByRole('textbox', { name: 'Type' }) as HTMLInputElement[];
+    const tagInputs = (region: HTMLElement) => within(region).queryAllByRole('combobox', { name: 'Tags' }) as HTMLInputElement[];
+    const addAtom = (region: HTMLElement) => fireEvent.click(within(region).getByRole('button', { name: 'Add an Atom' }));
+    const removeRow = (region: HTMLElement, row: number) => fireEvent.click(within(region).getByRole('button', { name: `Remove row ${row}` }));
+
+    it('leaves the rows before an Add with their uncommitted tag draft and their shown problem', () => {
+      const { region } = open(withTags());
+      addAtom(region);
+      submit(region);
+      expect(within(region).getByText('Type is required')).toBeTruthy();
+      fireEvent.input(tagInputs(region)[0]!, { target: { value: 'draft' } });
+
+      addAtom(region);
+
+      expect(types(region)).toHaveLength(2);
+      expect(within(region).getByText('Type is required')).toBeTruthy();
+      expect(tagInputs(region)[0]).toHaveProperty('value', 'draft');
+    });
+
+    it('leaves the rows before a Remove with their draft, and rebuilds the rows from the removed one on', () => {
+      const { region } = open(withTags());
+      addAtom(region);
+      addAtom(region);
+      addAtom(region);
+      fireEvent.input(types(region)[0]!, { target: { value: 'A' } });
+      fireEvent.input(types(region)[1]!, { target: { value: 'B' } });
+      fireEvent.input(types(region)[2]!, { target: { value: 'C' } });
+      fireEvent.input(tagInputs(region)[0]!, { target: { value: 'draft' } });
+
+      removeRow(region, 2);
+
+      expect(types(region).map(input => input.value)).toEqual(['A', 'C']);
+      expect(tagInputs(region)[0]).toHaveProperty('value', 'draft');
+    });
+  });
 });

@@ -456,9 +456,10 @@ export class InlineA2UIForm {
   }
 
   /**
-   * One template row per array item, each with its own Remove button, and an Add button below. Rows
-   * are rebuilt only when their count changes: the binder also fires for every edit inside a row, and
-   * a rebuild there would drop the focus the user is typing with.
+   * One template row per array item, each with its own Remove button, and an Add button below. The
+   * binder also fires for every edit inside a row, so rows are synced only when their count changes.
+   * An Add appends the new row. A Remove rebuilds the rows from the removed one on, since their indices
+   * shift; the rows before it keep their DOM, so their focus, drafts and shown problems survive.
    */
   #renderList(scope: FormScope, parentEl: HTMLElement, binder: Binder, componentId: string): void {
     const fieldsetEl = parentEl.createEl('fieldset', { cls: 'claudian-a2ui-field claudian-a2ui-list' });
@@ -466,32 +467,37 @@ export class InlineA2UIForm {
     const rowsEl = fieldsetEl.createDiv({ cls: 'claudian-a2ui-list-rows' });
     const actionsEl = fieldsetEl.createDiv({ cls: 'claudian-a2ui-list-actions' });
     const addEl = actionsEl.createEl('button', { cls: 'claudian-a2ui-form-button', attr: { type: 'button' } });
-    let rows: ListRow[] = [];
-    let shownCount: number | undefined;
+    const rows: ListRow[] = [];
+    /** The index a Remove is taking out, set only while the data model still holds that row. */
+    let removedAt: number | undefined;
 
     const focusFirstControl = (el: HTMLElement | undefined): void => {
       el?.querySelector<HTMLElement>('input, textarea, select, button')?.focus();
     };
     const removeAt = (index: number): void => {
-      if (!this.surface.removeRow(componentId, index)) return;
+      removedAt = index;
+      const removed = this.surface.removeRow(componentId, index);
+      removedAt = undefined;
+      if (!removed) return;
       focusFirstControl(rows[index]?.el);
       if (rows[index] === undefined && !addEl.hidden) addEl.focus();
     };
-    const showRows = (children: readonly TemplateRow[]): void => {
-      for (const row of rows) this.#dropRow(scope, row);
-      rows = children.map((child, index) => {
-        const rowScope = scope.child();
-        const el = rowsEl.createDiv({ cls: 'claudian-a2ui-list-row' });
-        this.#renderComponent(rowScope, el.createDiv({ cls: 'claudian-a2ui-list-row-body' }), child.id, child.basePath);
-        const removeEl = el.createEl('button', {
-          cls: 'claudian-a2ui-form-button claudian-a2ui-list-remove',
-          text: t('chat.form.list.remove', { row: index + 1 }),
-          attr: { type: 'button' },
-        });
-        removeEl.addEventListener('click', () => removeAt(index));
-        return { el, scope: rowScope, removeEl };
+    const renderRow = (child: TemplateRow, index: number): ListRow => {
+      const rowScope = scope.child();
+      const el = rowsEl.createDiv({ cls: 'claudian-a2ui-list-row' });
+      this.#renderComponent(rowScope, el.createDiv({ cls: 'claudian-a2ui-list-row-body' }), child.id, child.basePath);
+      const removeEl = el.createEl('button', {
+        cls: 'claudian-a2ui-form-button claudian-a2ui-list-remove',
+        text: t('chat.form.list.remove', { row: index + 1 }),
+        attr: { type: 'button' },
       });
-      shownCount = children.length;
+      removeEl.addEventListener('click', () => removeAt(index));
+      return { el, scope: rowScope, removeEl };
+    };
+    const syncRows = (children: readonly TemplateRow[]): void => {
+      const from = removedAt ?? Math.min(rows.length, children.length);
+      for (const row of rows.splice(from)) this.#dropRow(scope, row);
+      for (let index = from; index < children.length; index++) rows.push(renderRow(children[index], index));
     };
 
     addEl.addEventListener('click', () => {
@@ -502,7 +508,7 @@ export class InlineA2UIForm {
     this.#watch(scope, binder, (props) => {
       this.#setLabel(legendEl, fieldsetEl, props.label, componentId);
       const children = (props.children as readonly TemplateRow[] | undefined) ?? [];
-      if (children.length !== shownCount) showRows(children);
+      if (children.length !== rows.length) syncRows(children);
       addEl.setText(asString(props.addLabel) || t('chat.form.list.add'));
       const limits = this.surface.listLimits(componentId);
       addEl.hidden = limits === undefined || rows.length >= limits.max;
