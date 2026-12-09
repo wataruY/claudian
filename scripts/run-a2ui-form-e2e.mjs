@@ -125,6 +125,16 @@ const FORM_HELPERS = `
   __e2e.plugin = app.plugins.plugins[${JSON.stringify('PLUGIN_ID')}];
   __e2e.prompts = () => __e2e.plugin.views.getView().getActiveTab().controllers.inlinePrompts;
   __e2e.ask = form => { __e2e.result = undefined; __e2e.prompts().askForm('e2e-' + Date.now(), form).then(r => { __e2e.result = r; }); };
+  __e2e.askLate = (form, id) => {
+    __e2e.result = undefined; __e2e.formId = id; __e2e.sent = [];
+    __e2e.late = { nativeCancel: new AbortController().signal, lifetime: new AbortController().signal, send: async message => { __e2e.sent.push(message); } };
+    __e2e.prompts().askForm(id, form, undefined, __e2e.late).then(r => { __e2e.result = r; });
+  };
+  __e2e.continueLate = input => {
+    __e2e.continued = undefined;
+    const late = { nativeCancel: new AbortController().signal, lifetime: __e2e.late.lifetime, send: __e2e.late.send };
+    __e2e.prompts().continueForm({ formId: __e2e.formId, input }, undefined, late).then(r => { __e2e.continued = r; }, e => { __e2e.continued = { error: e.message }; });
+  };
   __e2e.focusView = () => { const v = __e2e.plugin.views.getView(); app.workspace.setActiveLeaf(app.workspace.getLeavesOfType(v.getViewType())[0], { focus: true }); };
 `;
 
@@ -140,6 +150,16 @@ function checks(page) {
     await delay(800);
     assert.equal(await page.eval(`return document.querySelectorAll('.modal-container').length`), 0, 'a modal would take the real clicks');
   };
+  const askLate = async form => {
+    await page.eval(`__e2e.askLate(${JSON.stringify(form)}, 'e2e-req-' + Date.now())`);
+    await page.until(`document.querySelector('.claudian-a2ui-form-ask')`, 'the ask box');
+    await delay(800);
+  };
+  const REQUESTS_FORM = { title: 'Requests', allowRequests: true, components: [
+    { id: 'root', component: 'Column', children: ['name', 'env'] },
+    { id: 'name', component: 'TextField', label: 'Release name', value: { path: '/name' } },
+    { id: 'env', component: 'ChoicePicker', label: 'Environment', value: { path: '/env' }, options: [{ label: 'Staging', value: 'staging' }, { label: 'Prod', value: 'prod' }] },
+  ], data: { env: ['staging'] } };
   return {
     async 'explained renders note and image embeds'() {
       await ask({ title: 'Embeds', components: [
@@ -355,6 +375,60 @@ function checks(page) {
       const result = await page.eval('return __e2e.result');
       assert.deepEqual(result, { status: 'submitted', values: { sources: ['notes/Design A.md'] } });
       return result;
+    },
+    async 'a request keeps the form open, a continuation adds a suggestion, and submit returns the values'() {
+      await askLate(REQUESTS_FORM);
+      await page.eval(`__e2e.focusView(); document.querySelector('.claudian-a2ui-input').focus()`);
+      await page.type('orca');
+      await page.eval(`document.querySelector('.claudian-a2ui-form-ask textarea').focus()`);
+      await page.type('Why this name?');
+      await page.click('.claudian-a2ui-form-ask .claudian-a2ui-form-button');
+      await page.until('__e2e.result', 'the request result');
+      const request = await page.eval('return __e2e.result');
+      assert.equal(request.status, 'request');
+      assert.equal(request.request, 'Why this name?');
+      assert.equal(request.values.name, 'orca');
+      assert.equal(await page.eval(`return document.querySelector('.claudian-a2ui-input').value`), 'orca', 'the form keeps what was typed');
+      assert.equal(await page.eval(`return document.querySelector('.claudian-a2ui-form-ask textarea').value`), '', 'the ask box empties once asked');
+      assert.match(await page.eval(`return __e2e.prompts().continueForm({ formId: 'form:nope', input: {} }).then(() => 'resolved', e => e.message)`), /No open form "form:nope"/);
+      await page.screenshot('request');
+      await page.eval(`__e2e.continueLate({ update: [{ id: 'name', suggestions: [{ value: 'orca-lab', description: 'From the note' }] }], reply: 'Added one suggestion.' })`);
+      await page.until(`document.querySelector('.claudian-a2ui-suggestion-value')?.textContent === 'orca-lab'`, 'the continued suggestion');
+      assert.equal(await page.eval(`return document.querySelector('.claudian-a2ui-form-reply')?.textContent`), 'Added one suggestion.');
+      assert.equal(await page.eval(`return document.querySelector('.claudian-a2ui-input').value`), 'orca', 'the continuation keeps the typed value');
+      await page.click('.claudian-a2ui-suggestion-use');
+      assert.equal(await page.eval(`return document.querySelector('.claudian-a2ui-input').value`), 'orca-lab');
+      await page.screenshot('continued');
+      await page.click('.claudian-a2ui-form-button.mod-cta');
+      await page.until('__e2e.continued', 'the continuation result');
+      const result = await page.eval('return __e2e.continued');
+      assert.deepEqual(result, { status: 'submitted', values: { name: 'orca-lab', env: ['staging'] } });
+      assert.deepEqual(await page.eval('return __e2e.sent'), [], 'a submit on an attached form is not sent as a message');
+      return result;
+    },
+    async 'a waiting form sends an ask as a request message and its submit as the answer'() {
+      await askLate(REQUESTS_FORM);
+      await page.eval(`__e2e.focusView(); document.querySelector('.claudian-a2ui-input').focus()`);
+      await page.type('Draft');
+      await page.eval(`document.querySelector('.claudian-a2ui-form-ask textarea').focus()`);
+      await page.type('First question');
+      await page.click('.claudian-a2ui-form-ask .claudian-a2ui-form-button');
+      await page.until('__e2e.result', 'the first request');
+      await page.until(`!document.querySelector('.claudian-a2ui-form-note').hidden`, 'the awaiting note');
+      await page.eval(`document.querySelector('.claudian-a2ui-form-ask textarea').focus()`);
+      await page.type('Second question');
+      await page.click('.claudian-a2ui-form-ask .claudian-a2ui-form-button');
+      await page.until('__e2e.sent.length === 1', 'the request message');
+      const [message] = await page.eval('return __e2e.sent');
+      assert.deepEqual({ kind: message.kind, formId: message.formId, request: message.request, title: message.title },
+        { kind: 'request', formId: await page.eval('return __e2e.formId'), request: 'Second question', title: 'Requests' });
+      assert.equal(await page.eval(`return document.querySelector('.claudian-a2ui-input').value`), 'Draft', 'the waiting form keeps what was typed');
+      await page.click('.claudian-a2ui-form-button.mod-cta');
+      await page.until('__e2e.sent.length === 2', 'the answer message');
+      await page.until(`!document.querySelector('.claudian-a2ui-form')`, 'the form to close after its answer is sent');
+      const sent = await page.eval('return __e2e.sent');
+      assert.deepEqual(sent[1], { kind: 'answer', title: 'Requests', values: { name: 'Draft', env: ['staging'] } });
+      return sent[1];
     },
     async 'escape closes the tag list first, then cancels the form'() {
       await ask({ title: 'Escape', components: [{ id: 'root', component: 'TagPicker', value: { path: '/tags' } }] });
