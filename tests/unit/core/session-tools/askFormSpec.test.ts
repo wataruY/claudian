@@ -249,6 +249,22 @@ describe('claudian_ask_user_form decoding', () => {
       expect(decode(notes({ folder: 'records', suggestions: [suggestion('records/rec-b.md')] })).ok).toBe(true);
     });
 
+    // The picker holds an initial value as given, so it must meet the rules a suggestion meets.
+    it.each([
+      ['outside its folder', { folder: 'records/' }, 'daily/a.md', /"daily\/a\.md".*outside the folder "records\/"/],
+      ['a link without allowUrls', {}, 'https://example.com/s/1', /"https:\/\/example\.com\/s\/1".*allowUrls/],
+      ['not a vault path', {}, '/records/a.md', /"\/records\/a\.md".*not a vault path/],
+    ])('rejects an initial value %s', (_label, extra, value, pattern) => {
+      expect(errorOf({ ...notes(extra), data: { sources: [value] } })).toMatch(pattern);
+    });
+
+    it('accepts initial values under the folder, and links when allowUrls is set', () => {
+      expect(decode({
+        ...notes({ folder: 'records/', allowUrls: true }),
+        data: { sources: ['records/a.md', 'https://example.com/s/1'] },
+      }).ok).toBe(true);
+    });
+
     it.each([
       ['an unknown key', { color: 'red' }, /color/],
       ['options', { options: [{ label: 'A', value: 'a' }] }, /options/],

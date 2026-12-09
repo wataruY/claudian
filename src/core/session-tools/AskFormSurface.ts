@@ -6,7 +6,7 @@ import { PayloadValidator } from '@a2ui/web_core/validation';
 
 import { isSafeRegex } from '../../../node_modules/@a2ui/web_core/src/v0_9/basic_catalog/functions/safe_regex.js';
 import { ASK_FORM_CATALOG_ID, getAskFormCatalog, LIST_MAX_ROWS } from './askFormCatalog';
-import { isRecord, listTemplateId, subtreeIds, templateMemberIds } from './askFormLists';
+import { isRecord, listTemplateId, subtreeIds, templateMemberIds, valueAt } from './askFormLists';
 import type { AskFormComponent, SessionToolAskFormArgs } from './askFormSpec';
 import { isVaultFolder, isVaultPath, isWebUrl, vaultFolderPrefix } from './obsidianNote';
 import { isValidTag, normalizeTag, tagKey } from './obsidianTag';
@@ -235,7 +235,29 @@ function tagPickerProblems(component: Readonly<Record<string, unknown>>): string
   });
 }
 
-/** What is wrong with a NotePicker's folder or suggestions: a path outside the folder, a link without allowUrls, or one listed twice. */
+/** The prefix a NotePicker's folder limits its paths to; undefined when there is no valid folder. */
+function folderPrefix(folder: unknown): string | undefined {
+  return typeof folder === 'string' && isVaultFolder(folder) ? vaultFolderPrefix(folder) : undefined;
+}
+
+/** Why a NotePicker may not offer or hold a value: a link without allowUrls, a path that is not a vault path, or one outside the folder. */
+type NoteRefusal = 'link' | 'notVaultPath' | 'outsideFolder';
+
+function noteRefusal(value: string, allowUrls: unknown, prefix: string | undefined): NoteRefusal | undefined {
+  if (isWebUrl(value)) return allowUrls === true ? undefined : 'link';
+  if (!isVaultPath(value)) return 'notVaultPath';
+  return prefix !== undefined && !value.startsWith(prefix) ? 'outsideFolder' : undefined;
+}
+
+function noteRefusalReason(refusal: NoteRefusal, value: string, prefix: string | undefined): string {
+  switch (refusal) {
+    case 'link': return `${JSON.stringify(value)} is a link; set "allowUrls": true to offer links.`;
+    case 'notVaultPath': return `${JSON.stringify(value)} is not a vault path such as "records/note.md".`;
+    case 'outsideFolder': return `${JSON.stringify(value)} is outside the folder "${prefix}".`;
+  }
+}
+
+/** What is wrong with a NotePicker's folder or suggestions: a value the picker refuses, or one listed twice. */
 function notePickerProblems(component: Readonly<Record<string, unknown>>): string[] {
   if (component.component !== 'NotePicker') return [];
   const { folder, allowUrls, suggestions } = component;
@@ -243,7 +265,7 @@ function notePickerProblems(component: Readonly<Record<string, unknown>>): strin
   if (folder !== undefined && (typeof folder !== 'string' || !isVaultFolder(folder))) {
     problems.push(`"folder" must be a vault folder such as "records/", relative to the vault root.`);
   }
-  const prefix = typeof folder === 'string' && isVaultFolder(folder) ? vaultFolderPrefix(folder) : undefined;
+  const prefix = folderPrefix(folder);
   const seen = new Set<string>();
   if (!Array.isArray(suggestions)) return problems;
   for (const suggestion of suggestions as unknown[]) {
@@ -254,15 +276,29 @@ function notePickerProblems(component: Readonly<Record<string, unknown>>): strin
       continue;
     }
     seen.add(value);
-    if (isWebUrl(value)) {
-      if (allowUrls !== true) problems.push(`suggestion ${JSON.stringify(value)} is a link; set "allowUrls": true to offer links.`);
-    } else if (!isVaultPath(value)) {
-      problems.push(`suggestion ${JSON.stringify(value)} is not a vault path such as "records/note.md".`);
-    } else if (prefix !== undefined && !value.startsWith(prefix)) {
-      problems.push(`suggestion ${JSON.stringify(value)} is outside the folder "${prefix}".`);
-    }
+    const refusal = noteRefusal(value, allowUrls, prefix);
+    if (refusal !== undefined) problems.push(`suggestion ${noteRefusalReason(refusal, value, prefix)}`);
   }
   return problems;
+}
+
+/**
+ * A NotePicker's initial value is held as given, so it meets the rules its suggestions meet. Only a
+ * binding that starts at the root is checked; rows of a List template are not.
+ */
+export function notePickerDataProblems(components: readonly CheckedComponent[], data: Readonly<Record<string, unknown>>): string[] {
+  return components.flatMap(({ name, component }) => {
+    if (component.component !== 'NotePicker') return [];
+    const path = bindingPath(component);
+    const held = path?.startsWith('/') ? valueAt(data, path) : undefined;
+    if (!Array.isArray(held)) return [];
+    const prefix = folderPrefix(component.folder);
+    return held.flatMap((value: unknown) => {
+      if (typeof value !== 'string') return [];
+      const refusal = noteRefusal(value, component.allowUrls, prefix);
+      return refusal === undefined ? [] : [`${name}: initial value ${noteRefusalReason(refusal, value, prefix)}`];
+    });
+  });
 }
 
 /** Every `regex` call pattern within `value`, at any depth, that web_core could never evaluate. */
