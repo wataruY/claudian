@@ -175,10 +175,10 @@ export class InlineA2UIForm {
     const bodyEl = rootEl.createDiv({ cls: 'claudian-a2ui-form-body' });
     this.#renderComponent(this.root, bodyEl, 'root', '/');
     if (this.view.reply !== undefined) {
-      const replyEl = rootEl.createDiv({ cls: 'claudian-a2ui-form-reply', attr: { role: 'region', 'aria-label': t('chat.form.reply.label') } });
+      const replyEl = bodyEl.createDiv({ cls: 'claudian-a2ui-form-reply', attr: { role: 'region', 'aria-label': t('chat.form.reply.label') } });
       this.#renderMarkdown(replyEl, this.view.reply);
     }
-    if (this.view.canAsk) this.#renderAsk(rootEl);
+    if (this.view.canAsk) this.#renderAsk(bodyEl);
 
     const actionsEl = rootEl.createDiv({ cls: 'claudian-a2ui-form-actions' });
     const cancelEl = actionsEl.createEl('button', { cls: 'claudian-a2ui-form-button', text: t('common.cancel'), attr: { type: 'button' } });
@@ -263,8 +263,8 @@ export class InlineA2UIForm {
   }
 
   /** The ask box: a question or extra context for the agent, sent without closing the form. */
-  #renderAsk(rootEl: HTMLElement): void {
-    const askEl = rootEl.createDiv({ cls: 'claudian-a2ui-form-ask' });
+  #renderAsk(bodyEl: HTMLElement): void {
+    const askEl = bodyEl.createDiv({ cls: 'claudian-a2ui-form-ask' });
     const id = `claudian-a2ui-${fieldSequence++}`;
     askEl.createEl('label', { cls: 'claudian-a2ui-label', text: t('chat.form.ask.label'), attr: { for: id } });
     const inputEl = askEl.createEl('textarea', { cls: 'claudian-a2ui-input', attr: { id, rows: '2', placeholder: t('chat.form.ask.placeholder') } });

@@ -525,6 +525,24 @@ button.claudian-a2ui-suggestion-use {
   font-variant-numeric: tabular-nums;
 }
 
+/* The ask box sits in the form body with the fields: a full-width textarea, and Ask on its own row, right-aligned. */
+.claudian-a2ui-form-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.claudian-a2ui-form-ask .claudian-a2ui-input {
+  width: 100%;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.claudian-a2ui-form-ask > button.claudian-a2ui-form-button {
+  align-self: flex-end;
+}
+
 .claudian-a2ui-form-actions {
   display: flex;
   justify-content: flex-end;
