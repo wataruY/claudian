@@ -2,11 +2,17 @@ import { blocksSession, type FormEvent, type FormPhase, nextFormPhase } from '@/
 
 const EVENTS: readonly FormEvent[] = ['answer', 'ask', 'cancel', 'continue', 'detach', 'lifetimeEnd', 'delivered', 'deliveryFailed'];
 
-/** The whole table, written out: each phase's event and where it leads, `undefined` when the event does not apply. */
+/**
+ * The whole table, written out: each phase's event and where it leads, `undefined` when the event
+ * does not apply. `requesting` is the question sending: Ask is off, a continuation waits for it, and
+ * Cancel still closes the form, since a steered send can outlast the user. `delivering` is an answer
+ * already on its way, which Cancel cannot take back.
+ */
 const EXPECTED: Record<FormPhase, Partial<Record<FormEvent, string>>> = {
-  attached: { answer: 'done', cancel: 'done', ask: 'awaiting', detach: 'detached' },
-  awaiting: { answer: 'delivering', ask: 'awaiting', cancel: 'done', continue: 'attached', lifetimeEnd: 'done' },
-  detached: { answer: 'delivering', ask: 'awaiting', cancel: 'done', lifetimeEnd: 'done' },
+  attached: { answer: 'done', cancel: 'done', ask: 'awaiting', detach: 'detached', lifetimeEnd: 'done' },
+  awaiting: { answer: 'delivering', ask: 'requesting', cancel: 'done', continue: 'attached', lifetimeEnd: 'done' },
+  detached: { answer: 'delivering', ask: 'requesting', cancel: 'done', lifetimeEnd: 'done' },
+  requesting: { cancel: 'done', delivered: 'awaiting', deliveryFailed: 'reopen', lifetimeEnd: 'done' },
   delivering: { delivered: 'done', deliveryFailed: 'reopen', lifetimeEnd: 'done' },
 };
 
@@ -20,6 +26,6 @@ describe('form lifecycle table', () => {
   }
 
   it('lets only an attached form hold the session, since a waiting form needs the agent to act first', () => {
-    expect((['attached', 'awaiting', 'detached', 'delivering'] as const).map(blocksSession)).toEqual([true, false, false, false]);
+    expect((['attached', 'awaiting', 'detached', 'requesting', 'delivering'] as const).map(blocksSession)).toEqual([true, false, false, false, false]);
   });
 });
