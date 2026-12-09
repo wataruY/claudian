@@ -432,3 +432,69 @@ describe('claudian_ask_user_form structural problems and option values', () => {
     expect(error.match(/Supported components:/g)).toHaveLength(2);
   });
 });
+
+describe('claudian_ask_user_form List', () => {
+  const ROW = { id: 'row', component: 'TextField', label: 'Type', value: { path: 'type' } };
+  const listOf = (overrides: Record<string, unknown> = {}, extra: unknown[] = [ROW]) => withComponents([
+    { id: 'root', component: 'List', children: { componentId: 'row', path: '/atoms' }, ...overrides },
+    ...extra,
+  ]);
+
+  it('decodes a template List with its label, add label and row bounds', () => {
+    const result = decode(listOf({ label: 'Atoms', addLabel: 'Add an Atom', min: 1, max: 20 }));
+    expect(result.ok).toBe(true);
+  });
+
+  it('rejects a fixed children array and says to use Column', () => {
+    expect(errorOf(listOf({ children: ['row'] }))).toMatch(/fixed "children" array.*use Column/);
+  });
+
+  it('rejects max above the 50-row ceiling', () => {
+    expect(errorOf(listOf({ max: 51 }))).toMatch(/max/);
+    expect(errorOf(listOf({ max: 51 }))).toMatch(/50/);
+  });
+
+  it('rejects a path that is not an absolute array path', () => {
+    expect(errorOf(listOf({ children: { componentId: 'row', path: 'atoms' } }))).toMatch(/absolute array path such as "\/atoms"/);
+    expect(errorOf(listOf({ children: { componentId: 'row', path: '/' } }))).toMatch(/absolute array path/);
+  });
+
+  it('rejects a min above the most rows', () => {
+    expect(errorOf(listOf({ min: 5, max: 3 }))).toMatch(/min 5 above its most rows, 3/);
+  });
+
+  it('rejects a List inside a List template', () => {
+    const error = errorOf(withComponents([
+      { id: 'root', component: 'List', children: { componentId: 'row', path: '/atoms' } },
+      { id: 'row', component: 'List', children: { componentId: 'cell', path: '/tags' } },
+      { id: 'cell', component: 'TextField', label: 'Tag', value: { path: 'name' } },
+    ]));
+    expect(error).toMatch(/List inside a List template is not supported/);
+  });
+
+  it('rejects a repeating template inside a List template', () => {
+    const error = errorOf(withComponents([
+      { id: 'root', component: 'List', children: { componentId: 'row', path: '/atoms' } },
+      { id: 'row', component: 'Column', children: { componentId: 'cell', path: 'tags' } },
+      { id: 'cell', component: 'TextField', label: 'Tag', value: { path: 'name' } },
+    ]));
+    expect(error).toMatch(/repeating template inside a List template/);
+  });
+
+  it('rejects an input in a template that binds an absolute path shared by every row', () => {
+    expect(errorOf(listOf({}, [{ id: 'row', component: 'TextField', label: 'Type', value: { path: '/type' } }])))
+      .toMatch(/"\/type", shared by every row; bind a path relative to the row/);
+  });
+
+  it('lets a Column hold a List and a fixed Column hold template-free rows', () => {
+    const result = decode(withComponents([
+      { id: 'root', component: 'Column', children: ['intro', 'atoms'] },
+      { id: 'intro', component: 'Text', text: 'Record the Atoms' },
+      { id: 'atoms', component: 'List', children: { componentId: 'row', path: '/atoms' } },
+      { id: 'row', component: 'Row', children: ['type', 'body'] },
+      { id: 'type', component: 'ChoicePicker', label: 'Type', options: [{ label: 'Decision' }], value: { path: 'type' }, variant: 'mutuallyExclusive' },
+      { id: 'body', component: 'TextField', label: 'Body', value: { path: 'body' }, variant: 'longText' },
+    ]));
+    expect(result.ok).toBe(true);
+  });
+});

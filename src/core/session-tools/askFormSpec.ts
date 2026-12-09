@@ -5,7 +5,8 @@
  * retry fixes them all. `@a2ui/web_core` builds the surface and runs the remaining checks (see
  * `AskFormSurface.ts`). Errors are model-facing so the model can correct the form and retry.
  */
-import { getAskFormCatalog } from './askFormCatalog';
+import { getAskFormCatalog, LIST_MAX_ROWS } from './askFormCatalog';
+import { childIds, isRecord, LIST_COMPONENT, listTemplateId, subtreeIds } from './askFormLists';
 import { type CheckedComponent, componentPropertyProblems, createAskFormSurface, unsupportedProblems } from './AskFormSurface';
 
 export type AskFormComponent = { readonly id: string; readonly component: string } & Readonly<Record<string, unknown>>;
@@ -103,6 +104,7 @@ const STRUCTURAL_CHECKS: readonly StructuralCheck[] = [
   undefinedChildren,
   sharedChildren,
   missingRoot,
+  listProblems,
 ];
 
 function structuralProblems(components: readonly unknown[]): string[] {
@@ -219,17 +221,55 @@ function isKnownType(item: Record<string, unknown>): boolean {
   return typeof item.component === 'string' && getAskFormCatalog().components.has(item.component);
 }
 
-/** The ids a container places: `child`, a `children` list, or a template's `componentId`. */
-function childIds(item: Record<string, unknown>): string[] {
-  const { child, children } = item;
-  if (typeof child === 'string') return [child];
-  if (Array.isArray(children)) return children.filter((id): id is string => typeof id === 'string');
-  if (isRecord(children) && typeof children.componentId === 'string') return [children.componentId];
-  return [];
+/** The rules of a List that web_core's schema cannot state: the template form, the path, the bounds and what the template holds. */
+function listProblems(entries: readonly Entry[]): string[] {
+  const components = entries.map(({ item }) => item);
+  const problems: string[] = [];
+  for (const entry of entries) {
+    const { item } = entry;
+    if (item.component !== LIST_COMPONENT) continue;
+    const { children, min, max } = item;
+    if (Array.isArray(children)) {
+      problems.push(`${describe(entry)} has a fixed "children" array; a List repeats one template, so use Column for a fixed set of children.`);
+      continue;
+    }
+    if (listTemplateId(item) === undefined) continue;
+    const { path } = children as { path?: unknown };
+    if (typeof path !== 'string' || !path.startsWith('/') || path === '/') {
+      problems.push(`${describe(entry)} needs "children.path" as an absolute array path such as "/atoms".`);
+    }
+    const ceiling = typeof max === 'number' ? max : LIST_MAX_ROWS;
+    if (typeof min === 'number' && min > ceiling) {
+      problems.push(`${describe(entry)} has min ${min} above its most rows, ${ceiling}.`);
+    }
+  }
+  for (const entry of entries) {
+    const templateId = listTemplateId(entry.item);
+    if (templateId === undefined) continue;
+    for (const memberId of subtreeIds(components, templateId)) {
+      const member = entries.find(candidate => idOf(candidate.item) === memberId);
+      if (member === undefined) continue;
+      problems.push(...templateMemberProblems(entry, member));
+    }
+  }
+  return problems;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+/** What a List template's member may not be: another List, a repeating template, or an input bound to the data root. */
+function templateMemberProblems(list: Entry, member: Entry): string[] {
+  const { item } = member;
+  const where = `${describe(member)} inside the template of ${describe(list)}`;
+  if (item.component === LIST_COMPONENT) {
+    return [`${where}: a List inside a List template is not supported, because its absolute path would be shared by every row.`];
+  }
+  if (listTemplateId(item) !== undefined || (isRecord(item.children) && typeof item.children.componentId === 'string')) {
+    return [`${where}: a repeating template inside a List template is not supported; a row holds fixed children only.`];
+  }
+  const { value } = item;
+  if (isRecord(value) && typeof value.path === 'string' && value.path.startsWith('/')) {
+    return [`${where}: "value" binds ${JSON.stringify(value.path)}, shared by every row; bind a path relative to the row, such as {"path": "name"}.`];
+  }
+  return [];
 }
 
 function fail(error: string): { readonly ok: false; readonly error: string } {

@@ -11,6 +11,7 @@ import {
   ColumnApi,
   DateTimeInputApi,
   DividerApi,
+  ListApi as BasicListApi,
   RowApi,
   SliderApi,
   TextApi,
@@ -75,6 +76,23 @@ const TagPickerApi: ComponentApi = {
     }).strict(),
 } as ComponentApi;
 
+export const LIST_MAX_ROWS = 50;
+
+// A List repeats its template once per item of the array at `path`. `children` keeps the basic
+// union so web_core still marks the template as a child reference; decode rejects a fixed array.
+// Rows are capped by `max` (default and ceiling LIST_MAX_ROWS); the template counts once.
+const ListComponentApi: ComponentApi = {
+  name: 'List',
+  schema: BasicListApi.schema
+    .omit({ direction: true, align: true, listStyle: true })
+    .extend({
+      addLabel: DynamicStringSchema.describe('Text of the button that adds a row.').optional(),
+      label: DynamicStringSchema.describe('Label shown above the rows.').optional(),
+      min: SliderApi.schema.shape.max.int().nonnegative().describe('Fewest rows; Remove is disabled at this count.').optional(),
+      max: SliderApi.schema.shape.max.int().positive().max(LIST_MAX_ROWS).describe(`Most rows; default and ceiling ${LIST_MAX_ROWS}.`).optional(),
+    }).strict(),
+} as ComponentApi;
+
 let catalog: Catalog<ComponentApi> | undefined;
 
 /**
@@ -87,7 +105,7 @@ export function getAskFormCatalog(): Catalog<ComponentApi> {
     ASK_FORM_CATALOG_ID,
     '0.9',
     [
-      TextApi, ColumnApi, RowApi, CardApi, ExplainedApi, DividerApi,
+      TextApi, ColumnApi, RowApi, CardApi, ExplainedApi, DividerApi, ListComponentApi,
       TextFieldApi, CheckBoxApi, ChoicePickerApi, TagPickerApi, SliderApi, DateTimeInputApi,
     ],
     [
