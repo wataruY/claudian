@@ -46,7 +46,8 @@ const ExplainedApi: ComponentApi = {
   }).strict(),
 } as ComponentApi;
 
-export const TAG_PICKER_MAX_SUGGESTIONS = 5;
+/** Most suggestions one TagPicker or TextField shows. */
+export const SUGGESTIONS_MAX = 5;
 
 // ChoicePicker already is "a labelled list of string values bound to a string array", so TagPicker
 // keeps its label, checks and value and replaces the fixed options with open-ended tags. The
@@ -68,11 +69,32 @@ const TagPickerApi: ComponentApi = {
         })
         .strict()
         .array()
-        .max(TAG_PICKER_MAX_SUGGESTIONS)
+        .max(SUGGESTIONS_MAX)
         .describe('Tags you suggest, each with the reason; shown beside the field.')
         .optional(),
       allowNew: flag.describe('Whether the user may enter tags the vault does not have; default true.').optional(),
       max: SliderApi.schema.shape.max.int().positive().describe('The most tags that may be chosen.').optional(),
+    }).strict(),
+} as ComponentApi;
+
+// A suggestion is a proposal: its value reaches the field only when the person clicks Use.
+const FieldSuggestionSchema = choiceShape.options.element
+  .omit({ label: true })
+  .extend({
+    value: optionShape.value.min(1).describe('The text Use puts in the field; may span several lines.'),
+    description: optionShape.value.describe('Why you suggest it, plain text.').optional(),
+  })
+  .strict();
+
+const TextFieldWithSuggestionsApi: ComponentApi = {
+  name: 'TextField',
+  schema: TextFieldApi.schema
+    .extend({
+      suggestions: FieldSuggestionSchema
+        .array()
+        .max(SUGGESTIONS_MAX)
+        .describe('Values you propose, each with its reason; shown under the field and written only when the person clicks Use.')
+        .optional(),
     }).strict(),
 } as ComponentApi;
 
@@ -106,7 +128,7 @@ export function getAskFormCatalog(): Catalog<ComponentApi> {
     '0.9',
     [
       TextApi, ColumnApi, RowApi, CardApi, ExplainedApi, DividerApi, ListComponentApi,
-      TextFieldApi, CheckBoxApi, ChoicePickerApi, TagPickerApi, SliderApi, DateTimeInputApi,
+      TextFieldWithSuggestionsApi, CheckBoxApi, ChoicePickerApi, TagPickerApi, SliderApi, DateTimeInputApi,
     ],
     [
       RequiredImplementation, RegexImplementation, LengthImplementation, NumericImplementation,

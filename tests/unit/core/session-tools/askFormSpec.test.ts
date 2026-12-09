@@ -182,6 +182,32 @@ describe('claudian_ask_user_form decoding', () => {
     });
   });
 
+  describe('TextField suggestions', () => {
+    const field = (extra: Record<string, unknown> = {}) => withComponents([
+      { id: 'root', component: 'TextField', label: 'Notes', value: { path: '/notes' }, ...extra },
+    ]);
+    const suggestion = (value: unknown, extra: Record<string, unknown> = {}) => ({ value, ...extra });
+
+    it('accepts suggestions with a plain reason, multi-line values included', () => {
+      expect(decode(field({
+        variant: 'longText',
+        suggestions: [suggestion('First line\nSecond line', { description: 'Fits the note' }), suggestion('Short')],
+      })).ok).toBe(true);
+      expect(decode(field({ suggestions: [] })).ok).toBe(true);
+    });
+
+    it.each([
+      ['more than 5 suggestions', { suggestions: ['a', 'b', 'c', 'd', 'e', 'f'].map(value => suggestion(value)) }, /suggestions.*at most 5/],
+      ['a suggestion that is not an object', { suggestions: ['a'] }, /suggestions/],
+      ['an empty value', { suggestions: [suggestion('')] }, /value/],
+      ['a non-string reason', { suggestions: [suggestion('a', { description: { path: '/x' } })] }, /description/],
+      ['an unknown key in a suggestion', { suggestions: [suggestion('a', { recommended: true })] }, /recommended/],
+      ['an unknown key on the field', { color: 'red' }, /color/],
+    ])('rejects %s', (_label, extra, pattern) => {
+      expect(errorOf(field(extra))).toMatch(pattern);
+    });
+  });
+
   it('rejects duplicate ids', () => {
     expect(errorOf(withComponents([
       { id: 'root', component: 'Column', children: ['c'] },
