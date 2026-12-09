@@ -315,6 +315,24 @@ describe('claudian_ask_user_form decoding', () => {
       }).ok).toBe(true);
     });
 
+    // A NotePicker in a List template holds each row's initial value under the same rules, read at its row-relative path.
+    const rowNotes = (extra: Record<string, unknown> = {}, rows: unknown[] = [{ sources: ['records/a.md'] }]) => withComponents([
+      { id: 'root', component: 'List', children: { componentId: 'row', path: '/atoms' } },
+      { id: 'row', component: 'Column', children: ['src'] },
+      { id: 'src', component: 'NotePicker', label: 'Source', value: { path: 'sources' }, folder: 'records/', ...extra },
+    ], { data: { atoms: rows } });
+
+    it('checks each row of a List against the NotePicker rules and names the row it is in', () => {
+      expect(errorOf(rowNotes({}, [{ sources: ['records/a.md'] }, { sources: ['records/b.md', 'daily/c.md'] }])))
+        .toContain('Component "src" (NotePicker) at "/atoms/1": initial value "daily/c.md" is outside the folder "records/".');
+      expect(errorOf(rowNotes({}, [{ sources: ['https://example.com/s/1'] }])))
+        .toContain('Component "src" (NotePicker) at "/atoms/0": initial value "https://example.com/s/1" is a link; set "allowUrls": true');
+    });
+
+    it('accepts row values that meet the rules, and rows without the key', () => {
+      expect(decode(rowNotes({ allowUrls: true }, [{ sources: ['records/a.md', 'https://example.com/s/1'] }, {}])).ok).toBe(true);
+    });
+
     it.each([
       ['an unknown key', { color: 'red' }, /color/],
       ['options', { options: [{ label: 'A', value: 'a' }] }, /options/],
